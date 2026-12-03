@@ -1,33 +1,41 @@
-// Sonar — Wallet Financial Advisor view (Solana Request for Startups core).
-// Combines CoinGecko PnL/trade data, goal-based alerts, interactive Q&A,
-// holdings allocation diagnostics, and approval-gated rebalance logging.
+// Sonar — "My Money" view for Solana newcomers.
+// Sorts coins into 3 plain buckets (Digital Dollars, Mainstream Crypto, Wildcards),
+// recommends which coin to spend for everyday purchases, and answers normal questions.
 
 import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
-  MessageSquare,
+  MessageCircle,
   Send,
   ShieldAlert,
 } from 'lucide-react';
-import { buildWeeklyDigest, fetchMarketPulse, type MarketPulseItem } from '../lib/digest';
 import {
-  answerWalletQuestion,
-  buildProactiveAlerts,
-  GOAL_PRESETS,
+  buildWeeklyDigest,
+  classifyBucket,
+  fetchMarketPulse,
+  type MarketPulseItem,
+} from '../lib/digest';
+import {
+  answerBeginnerQuestion,
+  buildWalletNudges,
+  COMFORT_PRESETS,
+  recommendWhatToSpend,
+  summarizeBuckets,
 } from '../lib/advisor';
 import { SAMPLE_WALLETS } from '../lib/demoData';
 import { formatPct, formatUsd, shortAddress } from '../lib/format';
 import type {
   DecisionEntry,
-  FinancialProfile,
+  MoneyBucket,
+  UserComfortProfile,
   WalletDigestResult,
 } from '../lib/types';
 import { WalletConnect } from './WalletConnect';
 import { Attribution } from './Attribution';
 
 interface Props {
-  profile: FinancialProfile;
+  profile: UserComfortProfile;
   activeWallet: WalletDigestResult | null;
   onWalletLoaded: (wallet: WalletDigestResult) => void;
   decisions: DecisionEntry[];
@@ -36,11 +44,35 @@ interface Props {
   onLogDecision: (entry: Omit<DecisionEntry, 'id' | 'timestamp'>) => void;
 }
 
+const BUCKET_INFO: Record<
+  MoneyBucket,
+  { title: string; subtitle: string; barColor: string; dotColor: string }
+> = {
+  cash: {
+    title: 'Digital Dollars (Safe & Steady)',
+    subtitle: 'Stays close to $1.00 — great for everyday spending or waiting calmly.',
+    barColor: 'bg-[#0d9488]',
+    dotColor: 'text-[#0d9488]',
+  },
+  core: {
+    title: 'Mainstream Solana Coins',
+    subtitle: 'Established coins people use across Solana every day.',
+    barColor: 'bg-[#1d4ed8]',
+    dotColor: 'text-[#1d4ed8]',
+  },
+  wildcard: {
+    title: 'Wildcard Coins (Fast Swings)',
+    subtitle: 'Meme or smaller coins that can jump or drop quickly.',
+    barColor: 'bg-[#d97706]',
+    dotColor: 'text-[#b45309]',
+  },
+};
+
 const QUICK_QUESTIONS = [
-  'Why did my wallet move this week?',
-  'Am I over-concentrated in any token?',
-  'How much can I safely put into a new swap?',
-  'Summarize my realized and unrealized gains',
+  'Why did my money move this week?',
+  'Do I have too much in risky coins?',
+  'Which coin should I spend for a $50 coffee or bill?',
+  'How much safe cash do I have right now?',
 ];
 
 export function WalletAdvisor({
@@ -57,8 +89,9 @@ export function WalletAdvisor({
   const [error, setError] = useState<string | null>(null);
   const [question, setQuestion] = useState('');
   const [qaHistory, setQaHistory] = useState<Array<{ q: string; a: string }>>([]);
+  const [spendTestUsd, setSpendTestUsd] = useState<number>(50);
   const [pulse, setPulse] = useState<MarketPulseItem[]>([]);
-  const [approvedAlertIds, setApprovedAlertIds] = useState<Record<string, boolean>>({});
+  const [approvedNudges, setApprovedNudges] = useState<Record<string, boolean>>({});
 
   async function loadWallet(addr: string) {
     const clean = addr.trim();
@@ -71,7 +104,7 @@ export function WalletAdvisor({
       onWalletLoaded(digest);
       setQaHistory([]);
     } catch {
-      setError('Could not analyze that wallet address. Verify the address and try again.');
+      setError('Could not load that wallet address. Check what you pasted and try again.');
     } finally {
       setLoading(false);
     }
@@ -88,34 +121,25 @@ export function WalletAdvisor({
   function handleAsk(rawQ: string) {
     const cleanQ = rawQ.trim();
     if (!cleanQ || !activeWallet) return;
-    const answer = answerWalletQuestion(cleanQ, activeWallet, profile, decisions);
-    setQaHistory((prev) => [{ q: cleanQ, a: answer }, ...prev].slice(0, 6));
+    const answer = answerBeginnerQuestion(cleanQ, activeWallet, profile, decisions);
+    setQaHistory((prev) => [{ q: cleanQ, a: answer }, ...prev].slice(0, 5));
     setQuestion('');
   }
 
-  const alerts = activeWallet
-    ? buildProactiveAlerts(activeWallet, profile, decisions)
-    : [];
+  const buckets = activeWallet ? summarizeBuckets(activeWallet) : null;
+  const nudges = activeWallet ? buildWalletNudges(activeWallet, profile, decisions) : [];
 
   return (
     <div>
-      {/* Address / Wallet Bar */}
-      <div className="bg-white border border-slate-200 rounded-xl p-6 mb-6">
-        <div className="flex flex-wrap items-start justify-between gap-4 mb-4">
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-              Wallet financial advisor
-            </h1>
-            <p className="text-sm text-slate-600 mt-1 max-w-2xl">
-              Connect your Solana wallet or inspect any public address. Sonar monitors your
-              positions against your{' '}
-              <span className="font-medium text-slate-900">
-                {GOAL_PRESETS[profile.goal].label}
-              </span>{' '}
-              profile and explains movements in plain English.
-            </p>
-          </div>
-        </div>
+      {/* Top Wallet Picker */}
+      <div className="bg-white border border-[#e5e4de] rounded-2xl p-6 mb-6">
+        <h1 className="text-2xl font-bold tracking-tight text-[#161816]">
+          My money in plain English
+        </h1>
+        <p className="text-sm text-[#575955] mt-1 max-w-2xl mb-4">
+          Connect Phantom or Solflare, or try a sample wallet. Sonar sorts everything into safe
+          spending cash, mainstream crypto, and risky wildcards.
+        </p>
 
         <WalletConnect onUseAddress={loadWallet} onVerifiedChange={onVerifiedChange} />
 
@@ -127,7 +151,7 @@ export function WalletAdvisor({
           }}
         >
           <input
-            className="flex-1 min-w-0 px-3.5 py-2.5 text-sm font-mono bg-white border border-slate-300 rounded-lg text-slate-900 placeholder:font-sans placeholder:text-slate-400"
+            className="flex-1 min-w-0 px-3.5 py-2.5 text-sm font-mono bg-white border border-[#d6d4cc] rounded-xl text-[#161816] placeholder:font-sans placeholder:text-[#7c7e78]"
             placeholder="Paste any public Solana wallet address…"
             value={address}
             onChange={(e) => setAddress(e.target.value)}
@@ -136,14 +160,14 @@ export function WalletAdvisor({
           <button
             type="submit"
             disabled={loading}
-            className="px-5 py-2.5 text-sm font-semibold text-white bg-[#0f5132] hover:bg-[#0a3622] rounded-lg transition-colors disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
+            className="px-5 py-2.5 text-sm font-semibold text-white bg-[#1d4ed8] hover:bg-[#1e40af] rounded-xl transition-colors disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
           >
-            {loading ? 'Analyzing…' : 'Analyze wallet'}
+            {loading ? 'Reading wallet…' : 'Show my money'}
           </button>
         </form>
 
-        <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-slate-500">
-          <span>Samples:</span>
+        <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-[#575955]">
+          <span>Try a sample wallet:</span>
           {SAMPLE_WALLETS.map((w) => {
             const active = activeWallet?.address.toLowerCase() === w.address.toLowerCase();
             return (
@@ -151,10 +175,10 @@ export function WalletAdvisor({
                 key={w.address}
                 type="button"
                 onClick={() => loadWallet(w.address)}
-                className={`px-2.5 py-1 rounded-md border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`px-3 py-1.5 rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   active
-                    ? 'bg-slate-900 text-white border-slate-900 font-medium'
-                    : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
+                    ? 'bg-[#161816] text-white border-[#161816] font-medium'
+                    : 'bg-white text-[#161816] border-[#e5e4de] hover:border-[#b8b6ad]'
                 }`}
               >
                 {w.label}
@@ -165,90 +189,126 @@ export function WalletAdvisor({
       </div>
 
       {error && (
-        <div className="p-4 bg-[#fef2f2] border border-[#fecaca] text-[#7f1d1d] rounded-xl text-sm mb-6">
+        <div className="p-4 bg-[#fef2f2] border border-[#fecaca] text-[#7f1d1d] rounded-2xl text-sm mb-6">
           {error}
         </div>
       )}
 
       {loading && (
         <div className="space-y-6 animate-pulse">
-          <div className="h-24 bg-white border border-slate-200 rounded-xl" />
-          <div className="h-64 bg-white border border-slate-200 rounded-xl" />
+          <div className="h-36 bg-white border border-[#e5e4de] rounded-2xl" />
+          <div className="h-64 bg-white border border-[#e5e4de] rounded-2xl" />
         </div>
       )}
 
-      {!loading && activeWallet && (
+      {!loading && activeWallet && buckets && (
         <div className="space-y-6">
-          {/* 4-Column KPI Strip */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 bg-white border border-slate-200 rounded-xl divide-y lg:divide-y-0 lg:divide-x divide-slate-200">
-            <div className="p-5">
-              <div className="text-xs text-slate-500">Total wallet value</div>
-              <div className="text-2xl font-bold font-mono tabular-nums text-slate-900 mt-1">
-                {formatUsd(activeWallet.totalValueUsd)}
+          {/* 1. Big Friendly Wallet Total + 3-Bucket Visual Money Map */}
+          <div className="bg-white border border-[#e5e4de] rounded-2xl p-6">
+            <div className="flex flex-wrap items-end justify-between gap-4 mb-5">
+              <div>
+                <div className="text-xs font-medium text-[#575955]">
+                  Total in wallet ·{' '}
+                  <span className="font-mono">{shortAddress(activeWallet.address, 5)}</span>
+                </div>
+                <div className="text-4xl font-bold font-mono tabular-nums text-[#161816] mt-1">
+                  {formatUsd(activeWallet.totalValueUsd)}
+                </div>
               </div>
-              <div className="text-xs text-slate-500 font-mono mt-1">
-                {shortAddress(activeWallet.address, 5)}
+
+              <div className="text-left sm:text-right">
+                <div className="text-xs text-[#575955]">This week’s change</div>
+                <div
+                  className={`text-lg font-bold font-mono tabular-nums mt-0.5 ${
+                    activeWallet.valueChangeWeekUsd >= 0 ? 'text-[#15803d]' : 'text-[#b91c1c]'
+                  }`}
+                >
+                  {activeWallet.valueChangeWeekUsd >= 0 ? '+' : '-'}
+                  {formatUsd(Math.abs(activeWallet.valueChangeWeekUsd))} (
+                  {formatPct(activeWallet.valueChangeWeekPct, { signed: true })})
+                </div>
               </div>
             </div>
 
-            <div className="p-5">
-              <div className="text-xs text-slate-500">7-day net change</div>
-              <div
-                className={`text-2xl font-bold font-mono tabular-nums mt-1 ${
-                  activeWallet.valueChangeWeekUsd >= 0 ? 'text-[#15803d]' : 'text-[#b91c1c]'
-                }`}
-              >
-                {activeWallet.valueChangeWeekUsd >= 0 ? '+' : '-'}
-                {formatUsd(Math.abs(activeWallet.valueChangeWeekUsd))}
-              </div>
-              <div className="text-xs text-slate-600 font-mono tabular-nums mt-1">
-                {formatPct(activeWallet.valueChangeWeekPct, { signed: true })}
-              </div>
-            </div>
+            {activeWallet.totalValueUsd > 0 && (
+              <>
+                {/* Tangible Horizontal Split Bar */}
+                <div
+                  className="h-3.5 w-full rounded-full overflow-hidden flex bg-[#f2f1ec] mb-4"
+                  aria-label="Wallet split across three buckets"
+                >
+                  {buckets.cashPct > 0 && (
+                    <div
+                      className="bg-[#0d9488] h-full"
+                      style={{ width: `${buckets.cashPct}%` }}
+                    />
+                  )}
+                  {buckets.corePct > 0 && (
+                    <div
+                      className="bg-[#1d4ed8] h-full"
+                      style={{ width: `${buckets.corePct}%` }}
+                    />
+                  )}
+                  {buckets.wildcardPct > 0 && (
+                    <div
+                      className="bg-[#d97706] h-full"
+                      style={{ width: `${buckets.wildcardPct}%` }}
+                    />
+                  )}
+                </div>
 
-            <div className="p-5">
-              <div className="text-xs text-slate-500">Realized PnL (7d)</div>
-              <div
-                className={`text-2xl font-bold font-mono tabular-nums mt-1 ${
-                  activeWallet.realizedPnlWeekUsd >= 0 ? 'text-[#15803d]' : 'text-[#b91c1c]'
-                }`}
-              >
-                {activeWallet.realizedPnlWeekUsd >= 0 ? '+' : '-'}
-                {formatUsd(Math.abs(activeWallet.realizedPnlWeekUsd))}
-              </div>
-              <div className="text-xs text-slate-500 mt-1 tabular-nums">
-                Across {activeWallet.tradeCountWeek} trade{activeWallet.tradeCountWeek === 1 ? '' : 's'}
-              </div>
-            </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
+                  <div className="p-3.5 rounded-xl bg-[#f7f7f4] border border-[#e5e4de]">
+                    <div className="text-xs font-semibold text-[#0d9488]">
+                      Digital Dollars · {buckets.cashPct.toFixed(0)}%
+                    </div>
+                    <div className="text-lg font-bold font-mono tabular-nums text-[#161816] mt-0.5">
+                      {formatUsd(buckets.cashUsd)}
+                    </div>
+                    <div className="text-xs text-[#575955] mt-0.5">
+                      Steady spending & savings cash
+                    </div>
+                  </div>
 
-            <div className="p-5">
-              <div className="text-xs text-slate-500">Unrealized PnL</div>
-              <div
-                className={`text-2xl font-bold font-mono tabular-nums mt-1 ${
-                  activeWallet.unrealizedPnlUsd >= 0 ? 'text-[#15803d]' : 'text-[#b91c1c]'
-                }`}
-              >
-                {activeWallet.unrealizedPnlUsd >= 0 ? '+' : '-'}
-                {formatUsd(Math.abs(activeWallet.unrealizedPnlUsd))}
-              </div>
-              <div className="text-xs text-slate-500 mt-1">Open positions</div>
-            </div>
+                  <div className="p-3.5 rounded-xl bg-[#f7f7f4] border border-[#e5e4de]">
+                    <div className="text-xs font-semibold text-[#1d4ed8]">
+                      Mainstream Crypto · {buckets.corePct.toFixed(0)}%
+                    </div>
+                    <div className="text-lg font-bold font-mono tabular-nums text-[#161816] mt-0.5">
+                      {formatUsd(buckets.coreUsd)}
+                    </div>
+                    <div className="text-xs text-[#575955] mt-0.5">
+                      Everyday Solana apps & SOL
+                    </div>
+                  </div>
+
+                  <div className="p-3.5 rounded-xl bg-[#f7f7f4] border border-[#e5e4de]">
+                    <div className="text-xs font-semibold text-[#b45309]">
+                      Wildcards · {buckets.wildcardPct.toFixed(0)}%
+                    </div>
+                    <div className="text-lg font-bold font-mono tabular-nums text-[#161816] mt-0.5">
+                      {formatUsd(buckets.wildcardUsd)}
+                    </div>
+                    <div className="text-xs text-[#575955] mt-0.5">
+                      Fast-moving or meme coins
+                    </div>
+                  </div>
+                </div>
+              </>
+            )}
           </div>
 
-          {/* 2-Column Main Advisor Area */}
+          {/* 2. Ask Your Wallet Friend + Helpful Nudges */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            {/* Left: Ask Sonar Interactive Advisor */}
-            <div className="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-6">
-              <div className="flex items-center gap-2 text-xs font-semibold text-[#0f5132] mb-1">
-                <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Interactive wallet advisor</span>
+            <div className="lg:col-span-7 bg-white border border-[#e5e4de] rounded-2xl p-6">
+              <div className="flex items-center gap-2 text-xs font-semibold text-[#1d4ed8] mb-1">
+                <MessageCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Ask your wallet friend</span>
               </div>
-              <h2 className="text-lg font-bold text-slate-900">
-                Ask anything about your holdings or goal rules
+              <h2 className="text-lg font-bold text-[#161816]">
+                Plain-English answers about your money
               </h2>
-              <p className="text-sm text-slate-600 mt-1 leading-relaxed">
-                {activeWallet.note}
-              </p>
+              <p className="text-sm text-[#454743] mt-1 leading-relaxed">{activeWallet.note}</p>
 
               <form
                 className="mt-4 flex gap-2"
@@ -258,15 +318,15 @@ export function WalletAdvisor({
                 }}
               >
                 <input
-                  className="flex-1 min-w-0 px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-lg text-slate-900 placeholder:text-slate-400"
-                  placeholder="Ask e.g. “Am I over-concentrated in any token?”"
+                  className="flex-1 min-w-0 px-3.5 py-2.5 text-sm bg-white border border-[#d6d4cc] rounded-xl text-[#161816] placeholder:text-[#7c7e78]"
+                  placeholder="Ask e.g. “Do I have too much in risky coins?”"
                   value={question}
                   onChange={(e) => setQuestion(e.target.value)}
-                  aria-label="Ask Sonar a question about your wallet"
+                  aria-label="Ask a plain-English question about your wallet"
                 />
                 <button
                   type="submit"
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold text-white bg-[#0f5132] hover:bg-[#0a3622] rounded-lg transition-colors shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold text-white bg-[#1d4ed8] hover:bg-[#1e40af] rounded-xl transition-colors shrink-0 cursor-pointer"
                 >
                   <Send className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Ask</span>
@@ -279,7 +339,7 @@ export function WalletAdvisor({
                     key={q}
                     type="button"
                     onClick={() => handleAsk(q)}
-                    className="px-2.5 py-1 text-xs text-slate-700 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-md transition-colors cursor-pointer"
+                    className="px-3 py-1.5 text-xs text-[#161816] bg-[#f7f7f4] hover:bg-[#efeee8] border border-[#e5e4de] rounded-lg transition-colors cursor-pointer"
                   >
                     {q}
                   </button>
@@ -287,189 +347,201 @@ export function WalletAdvisor({
               </div>
 
               {qaHistory.length > 0 && (
-                <div className="mt-5 pt-5 border-t border-slate-100 space-y-4">
+                <div className="mt-5 pt-5 border-t border-[#efeee8] space-y-3">
                   {qaHistory.map((item, idx) => (
-                    <div key={idx} className="bg-slate-50 border border-slate-200/80 rounded-lg p-4">
-                      <div className="text-xs font-semibold text-slate-500 mb-1">
+                    <div
+                      key={idx}
+                      className="bg-[#f7f7f4] border border-[#e5e4de] rounded-xl p-4"
+                    >
+                      <div className="text-xs font-semibold text-[#666863] mb-1">
                         You asked: {item.q}
                       </div>
-                      <p className="text-sm text-slate-900 leading-relaxed">{item.a}</p>
+                      <p className="text-sm text-[#161816] leading-relaxed">{item.a}</p>
                     </div>
                   ))}
                 </div>
               )}
             </div>
 
-            {/* Right: Proactive Monitoring & Approval-Gated Rebalance Proposals */}
-            <div className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-6">
-              <div className="text-xs font-semibold text-slate-500 mb-1">
-                Proactive monitoring · {GOAL_PRESETS[profile.goal].label}
-              </div>
-              <h2 className="text-lg font-bold text-slate-900 mb-4">
-                Alerts & recommended actions
-              </h2>
+            {/* Right: Friendly Nudges + Everyday Spend Helper */}
+            <div className="lg:col-span-5 space-y-6">
+              <div className="bg-white border border-[#e5e4de] rounded-2xl p-6">
+                <div className="text-xs font-semibold text-[#575955] mb-1">
+                  Helpful check-in · {COMFORT_PRESETS[profile.level].label}
+                </div>
+                <h2 className="text-lg font-bold text-[#161816] mb-4">Things to notice</h2>
 
-              {alerts.length === 0 ? (
-                <p className="text-sm text-slate-600">
-                  Load a wallet with active holdings to receive goal-based concentration and
-                  reserve alerts.
-                </p>
-              ) : (
-                <div className="space-y-3">
-                  {alerts.map((alert) => {
-                    const isRed = alert.level === 'red';
-                    const isYellow = alert.level === 'yellow';
-                    const Icon = isRed
-                      ? ShieldAlert
-                      : isYellow
-                        ? AlertTriangle
-                        : CheckCircle2;
-                    const colorClass = isRed
-                      ? 'bg-[#fef2f2] border-[#fecaca] text-[#7f1d1d]'
-                      : isYellow
-                        ? 'bg-[#fffbeb] border-[#fde68a] text-[#78350f]'
-                        : 'bg-[#f0fdf4] border-[#bbf7d0] text-[#14532d]';
+                {nudges.length === 0 ? (
+                  <p className="text-sm text-[#575955]">
+                    Load a wallet with coins to see tailored tips here.
+                  </p>
+                ) : (
+                  <div className="space-y-3">
+                    {nudges.map((n) => {
+                      const isRed = n.level === 'red';
+                      const isYellow = n.level === 'yellow';
+                      const Icon = isRed
+                        ? ShieldAlert
+                        : isYellow
+                          ? AlertTriangle
+                          : CheckCircle2;
+                      const boxClass = isRed
+                        ? 'bg-[#fef2f2] border-[#fecaca] text-[#7f1d1d]'
+                        : isYellow
+                          ? 'bg-[#fffbeb] border-[#fde68a] text-[#78350f]'
+                          : 'bg-[#f0fdf4] border-[#bbf7d0] text-[#14532d]';
 
-                    const approved = approvedAlertIds[alert.id];
+                      const done = approvedNudges[n.id];
 
-                    return (
-                      <div key={alert.id} className={`p-3.5 rounded-lg border text-sm ${colorClass}`}>
-                        <div className="flex items-start gap-2.5">
-                          <Icon className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-                          <div className="flex-1">
-                            <div className="font-semibold">{alert.title}</div>
-                            <p className="text-xs mt-1 leading-relaxed opacity-90">
-                              {alert.detail}
-                            </p>
-                            {alert.suggestedAction && (
-                              <div className="mt-2.5">
-                                {approved ? (
-                                  <span className="inline-flex items-center gap-1 text-xs font-semibold">
-                                    <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-                                    Rebalance plan approved & logged
-                                  </span>
-                                ) : (
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      onLogDecision({
-                                        type: 'rebalance_approved',
-                                        subject: alert.suggestedAction!.subject,
-                                        verdict: alert.level,
-                                        goal: profile.goal,
-                                        walletSigned: walletVerified,
-                                        summary: alert.suggestedAction!.summary,
-                                      });
-                                      setApprovedAlertIds((prev) => ({
-                                        ...prev,
-                                        [alert.id]: true,
-                                      }));
-                                    }}
-                                    className="px-3 py-1.5 text-xs font-semibold bg-white text-slate-900 border border-slate-300 hover:bg-slate-50 rounded-md transition-colors cursor-pointer"
-                                  >
-                                    {alert.suggestedAction.label}
-                                  </button>
-                                )}
-                              </div>
-                            )}
+                      return (
+                        <div key={n.id} className={`p-3.5 rounded-xl border text-sm ${boxClass}`}>
+                          <div className="flex items-start gap-2.5">
+                            <Icon className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                            <div className="flex-1">
+                              <div className="font-bold text-xs">{n.title}</div>
+                              <p className="text-xs mt-1 leading-relaxed opacity-90">{n.detail}</p>
+                              {n.action && (
+                                <div className="mt-2.5">
+                                  {done ? (
+                                    <span className="inline-flex items-center gap-1 text-xs font-semibold">
+                                      <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                                      Saved to Past Choices
+                                    </span>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        onLogDecision({
+                                          type: 'tidy_approved',
+                                          subject: n.action!.subject,
+                                          verdict: n.level,
+                                          comfortLevel: profile.level,
+                                          walletSigned: walletVerified,
+                                          summary: n.action!.summary,
+                                        });
+                                        setApprovedNudges((prev) => ({ ...prev, [n.id]: true }));
+                                      }}
+                                      className="px-3 py-1.5 text-xs font-semibold bg-white text-[#161816] border border-[#d6d4cc] hover:bg-[#f7f7f4] rounded-lg transition-colors cursor-pointer"
+                                    >
+                                      {n.action.label}
+                                    </button>
+                                  )}
+                                </div>
+                              )}
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    );
-                  })}
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* Everyday Spend Sanity Check */}
+              <div className="bg-white border border-[#e5e4de] rounded-2xl p-6">
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <h2 className="text-base font-bold text-[#161816]">
+                    Need to spend money today?
+                  </h2>
+                  <div className="inline-flex items-center gap-1 p-1 bg-[#f2f1ec] rounded-lg">
+                    {[25, 50, 200].map((amt) => (
+                      <button
+                        key={amt}
+                        type="button"
+                        onClick={() => setSpendTestUsd(amt)}
+                        className={`px-2 py-1 text-xs font-mono tabular-nums rounded-md cursor-pointer ${
+                          spendTestUsd === amt
+                            ? 'bg-white text-[#161816] font-bold shadow-xs'
+                            : 'text-[#575955]'
+                        }`}
+                      >
+                        ${amt}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              )}
+                <p className="text-xs text-[#454743] leading-relaxed">
+                  {recommendWhatToSpend(activeWallet, spendTestUsd)}
+                </p>
+              </div>
             </div>
           </div>
 
-          {/* Holdings Table */}
+          {/* 3. Coins Grouped by Human Money Bucket */}
           {activeWallet.holdings.length > 0 && (
-            <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-              <div className="px-6 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-base font-bold text-slate-900">Portfolio allocation</h2>
-                <span className="text-xs text-slate-500">
-                  Max non-stable single-asset target: {profile.maxSingleAssetPct}%
-                </span>
-              </div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-sm">
-                  <thead>
-                    <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-500">
-                      <th className="py-3 px-6">Asset</th>
-                      <th className="py-3 px-4">Type</th>
-                      <th className="py-3 px-4 text-right">Value</th>
-                      <th className="py-3 px-4 text-right">Weight</th>
-                      <th className="py-3 px-4 text-right">24h Change</th>
-                      <th className="py-3 px-6 text-right">Goal status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {activeWallet.holdings.map((h) => {
-                      const weight =
-                        activeWallet.totalValueUsd > 0
-                          ? (h.valueUsd / activeWallet.totalValueUsd) * 100
-                          : 0;
-                      const isStable =
-                        h.category === 'Stablecoin' || h.symbol === 'USDC' || h.symbol === 'USDY';
-                      const overCap = !isStable && weight > profile.maxSingleAssetPct;
+            <div className="bg-white border border-[#e5e4de] rounded-2xl p-6">
+              <h2 className="text-lg font-bold text-[#161816] mb-5">What’s inside your buckets</h2>
+              <div className="space-y-6">
+                {(['cash', 'core', 'wildcard'] as MoneyBucket[]).map((bucketKey) => {
+                  const items = activeWallet.holdings.filter(
+                    (h) => (h.bucket ?? classifyBucket(h.symbol)) === bucketKey
+                  );
+                  if (items.length === 0) return null;
+                  const meta = BUCKET_INFO[bucketKey];
 
-                      return (
-                        <tr key={h.symbol} className="hover:bg-slate-50/70">
-                          <td className="py-3.5 px-6 font-medium text-slate-900">
-                            {h.name}{' '}
-                            <span className="text-slate-500 font-normal">({h.symbol})</span>
-                          </td>
-                          <td className="py-3.5 px-4 text-slate-600">{h.category ?? 'Token'}</td>
-                          <td className="py-3.5 px-4 text-right font-mono tabular-nums text-slate-900">
-                            {formatUsd(h.valueUsd)}
-                          </td>
-                          <td className="py-3.5 px-4 text-right font-mono tabular-nums text-slate-700">
-                            {weight.toFixed(1)}%
-                          </td>
-                          <td
-                            className={`py-3.5 px-4 text-right font-mono tabular-nums ${
-                              h.change24hPct > 0
-                                ? 'text-[#15803d]'
-                                : h.change24hPct < 0
-                                  ? 'text-[#b91c1c]'
-                                  : 'text-slate-500'
-                            }`}
+                  return (
+                    <div key={bucketKey} className="pt-4 first:pt-0 border-t first:border-t-0 border-[#efeee8]">
+                      <div className="mb-3">
+                        <div className={`text-sm font-bold ${meta.dotColor}`}>{meta.title}</div>
+                        <p className="text-xs text-[#575955]">{meta.subtitle}</p>
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        {items.map((h) => (
+                          <div
+                            key={h.symbol}
+                            className="flex items-center justify-between gap-4 p-4 rounded-xl bg-[#f7f7f4] border border-[#e5e4de]"
                           >
-                            {formatPct(h.change24hPct, { signed: true })}
-                          </td>
-                          <td className="py-3.5 px-6 text-right text-xs font-medium">
-                            {isStable ? (
-                              <span className="text-slate-600">Reserve</span>
-                            ) : overCap ? (
-                              <span className="text-[#b45309]">Above {profile.maxSingleAssetPct}% cap</span>
-                            ) : (
-                              <span className="text-[#15803d]">Within target</span>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                            <div>
+                              <div className="text-sm font-bold text-[#161816]">
+                                {h.name}{' '}
+                                <span className="font-normal text-[#575955]">({h.symbol})</span>
+                              </div>
+                              {h.plainDescription && (
+                                <div className="text-xs text-[#575955] mt-0.5">
+                                  {h.plainDescription}
+                                </div>
+                              )}
+                            </div>
+
+                            <div className="text-right shrink-0">
+                              <div className="text-sm font-bold font-mono tabular-nums text-[#161816]">
+                                {formatUsd(h.valueUsd)}
+                              </div>
+                              <div
+                                className={`text-xs font-mono tabular-nums mt-0.5 ${
+                                  h.change24hPct > 0
+                                    ? 'text-[#15803d]'
+                                    : h.change24hPct < 0
+                                      ? 'text-[#b91c1c]'
+                                      : 'text-[#666863]'
+                                }`}
+                              >
+                                {h.change24hPct === 0
+                                  ? 'Steady'
+                                  : `${formatPct(h.change24hPct, { signed: true })} today`}
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}
 
-          {/* CoinGecko Market Pulse Reference Strip */}
+          {/* Everyday Coin Prices Strip */}
           {pulse.length > 0 && (
-            <div className="bg-white border border-slate-200 rounded-xl px-6 py-4 flex flex-wrap items-center justify-between gap-4">
-              <span className="text-xs font-semibold text-slate-500">
-                Solana market reference
-              </span>
+            <div className="bg-white border border-[#e5e4de] rounded-2xl px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+              <span className="text-xs font-semibold text-[#575955]">Today’s coin prices</span>
               <div className="flex flex-wrap items-center gap-6 text-xs">
                 {pulse.map((item) => (
                   <div key={item.id} className="flex items-center gap-2 font-mono tabular-nums">
-                    <span className="font-semibold text-slate-900">{item.symbol}</span>
-                    <span className="text-slate-700">{formatUsd(item.priceUsd)}</span>
+                    <span className="font-bold text-[#161816]">{item.label}</span>
+                    <span className="text-[#454743]">{formatUsd(item.priceUsd)}</span>
                     <span
-                      className={
-                        item.change24hPct >= 0 ? 'text-[#15803d]' : 'text-[#b91c1c]'
-                      }
+                      className={item.change24hPct >= 0 ? 'text-[#15803d]' : 'text-[#b91c1c]'}
                     >
                       {formatPct(item.change24hPct, { signed: true })}
                     </span>

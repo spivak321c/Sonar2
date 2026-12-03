@@ -1,5 +1,4 @@
-// Sonar — CoinGecko API attribution.
-// Required on every screen displaying data fetched from CoinGecko.
+// Sonar — CoinGecko API attribution shown on every data view.
 
 interface Props {
   demo?: boolean;
@@ -7,15 +6,15 @@ interface Props {
 
 export function Attribution({ demo }: Props) {
   return (
-    <div className="mt-8 pt-4 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-      <div className="flex items-center gap-2">
+    <div className="mt-8 pt-4 border-t border-[#e5e4de] flex flex-wrap items-center justify-between gap-2 text-xs text-[#666863]">
+      <div className="flex flex-wrap items-center gap-2">
         <span>
           Data by{' '}
           <a
             href="https://www.coingecko.com/en/api"
             target="_blank"
             rel="noreferrer"
-            className="text-slate-700 underline underline-offset-2 hover:text-slate-900"
+            className="text-[#161816] underline underline-offset-2 hover:text-[#1d4ed8]"
           >
             CoinGecko API
           </a>
@@ -23,11 +22,11 @@ export function Attribution({ demo }: Props) {
         {demo && (
           <>
             <span aria-hidden="true">·</span>
-            <span>Demo fixtures active (configure COINGECKO_API_KEY on server for live calls)</span>
+            <span>Using sample data (add COINGECKO_API_KEY in Settings &gt; Secrets for live lookups)</span>
           </>
         )}
       </div>
-      <span>Read-only · Zero custody</span>
+      <span>Read-only · Never touches your funds</span>
     </div>
   );
 }

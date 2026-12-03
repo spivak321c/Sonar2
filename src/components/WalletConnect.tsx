@@ -1,4 +1,4 @@
-// Sonar — Solana wallet connection, ownership verification, and live RPC balance check.
+// Sonar — optional Solana wallet connection & read-only ownership proof.
 
 import { useCallback, useEffect, useState } from 'react';
 import { useWallet } from '@solana/wallet-adapter-react';
@@ -36,20 +36,20 @@ export function WalletConnect({ onUseAddress, onVerifiedChange }: Props) {
 
   const handleVerify = useCallback(async () => {
     if (!publicKey || !signMessage) {
-      setError('This wallet does not support off-chain message signing.');
+      setError('This wallet app does not support message signing.');
       return;
     }
     setVerifying(true);
     setError(null);
     try {
       const message = new TextEncoder().encode(
-        `Sonar read-only ownership proof — zero funds move, no transaction sent.\nWallet: ${publicKey.toBase58()}\nTimestamp: ${new Date().toISOString()}`
+        `Sonar read-only check — zero money moves, no fees.\nWallet: ${publicKey.toBase58()}\nTime: ${new Date().toISOString()}`
       );
       await signMessage(message);
       setVerified(true);
       onVerifiedChange?.(true);
     } catch {
-      setError('Signature request was declined or failed.');
+      setError('Signature cancelled.');
     } finally {
       setVerifying(false);
     }
@@ -60,25 +60,25 @@ export function WalletConnect({ onUseAddress, onVerifiedChange }: Props) {
   }
 
   return (
-    <div className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 mb-5 flex flex-wrap items-center justify-between gap-3">
+    <div className="bg-[#f7f7f4] border border-[#e5e4de] rounded-xl px-4 py-3 mb-5 flex flex-wrap items-center justify-between gap-3">
       <div className="flex flex-wrap items-center gap-3 text-sm">
-        <span className="font-mono text-slate-900 font-medium">
-          {shortAddress(publicKey.toBase58(), 6)}
+        <span className="font-mono text-[#161816] font-medium">
+          {shortAddress(publicKey.toBase58(), 5)}
         </span>
         {solBalance !== null && (
           <>
-            <span className="text-slate-300" aria-hidden="true">·</span>
-            <span className="font-mono tabular-nums text-slate-600">
-              {solBalance.toFixed(3)} SOL onchain
+            <span className="text-[#d6d4cc]" aria-hidden="true">·</span>
+            <span className="font-mono tabular-nums text-[#575955]">
+              {solBalance.toFixed(3)} SOL
             </span>
           </>
         )}
         {verified && (
           <>
-            <span className="text-slate-300" aria-hidden="true">·</span>
+            <span className="text-[#d6d4cc]" aria-hidden="true">·</span>
             <span className="inline-flex items-center gap-1 text-[#15803d] font-medium text-xs">
               <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-              Ownership verified
+              Verified yours
             </span>
           </>
         )}
@@ -88,15 +88,15 @@ export function WalletConnect({ onUseAddress, onVerifiedChange }: Props) {
         <button
           type="button"
           onClick={() => onUseAddress(publicKey.toBase58())}
-          className="px-3 py-1.5 text-xs font-semibold text-white bg-[#0f5132] hover:bg-[#0a3622] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          className="px-3 py-1.5 text-xs font-semibold text-white bg-[#1d4ed8] hover:bg-[#1e40af] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
-          Analyze my wallet
+          Check my wallet
         </button>
         <button
           type="button"
           onClick={handleVerify}
           disabled={verifying || verified}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg transition-colors disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#161816] bg-white border border-[#d6d4cc] hover:bg-[#f2f1ec] rounded-lg transition-colors disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
         >
           <Shield className="w-3.5 h-3.5" aria-hidden="true" />
           {verified ? 'Verified' : verifying ? 'Signing…' : "Prove it's mine"}

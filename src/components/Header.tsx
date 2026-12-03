@@ -1,4 +1,4 @@
-// Sonar — strict 3-zone top bar navigation.
+// Sonar — strict 3-zone top navigation bar.
 
 import { WalletMultiButton } from '@solana/wallet-adapter-react-ui';
 
@@ -10,25 +10,25 @@ interface Props {
 }
 
 const NAV_ITEMS: Array<{ id: AppView; label: string }> = [
-  { id: 'landing', label: 'Overview' },
-  { id: 'check', label: 'Token Check' },
-  { id: 'advisor', label: 'Wallet Advisor' },
-  { id: 'digest', label: 'Weekly Digest' },
+  { id: 'landing', label: 'Home' },
+  { id: 'check', label: 'Scam Check' },
+  { id: 'advisor', label: 'My Money' },
+  { id: 'digest', label: 'Weekly Note' },
 ];
 
 export function Header({ view, onNavigate }: Props) {
   return (
-    <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-sm border-b border-slate-200">
-      <div className="max-w-[1200px] mx-auto px-6 h-16 flex items-center justify-between gap-8">
+    <header className="sticky top-0 z-30 bg-[#f7f7f4]/95 backdrop-blur-sm border-b border-[#e5e4de]">
+      <div className="max-w-[1160px] mx-auto px-6 h-16 flex items-center justify-between gap-8">
         <button
           type="button"
           onClick={() => onNavigate('landing')}
-          className="font-[var(--font-display)] text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0 cursor-pointer"
+          className="font-[var(--font-display)] text-xl font-bold tracking-tight text-[#161816] whitespace-nowrap shrink-0 cursor-pointer"
         >
           Sonar
         </button>
 
-        <nav className="hidden md:flex items-center gap-6" aria-label="Primary navigation">
+        <nav className="hidden md:flex items-center gap-7" aria-label="Primary navigation">
           {NAV_ITEMS.map((item) => {
             const active = view === item.id;
             return (
@@ -36,10 +36,10 @@ export function Header({ view, onNavigate }: Props) {
                 key={item.id}
                 type="button"
                 onClick={() => onNavigate(item.id)}
-                className={`text-sm font-medium whitespace-nowrap shrink-0 py-1 transition-colors cursor-pointer ${
+                className={`text-sm font-medium whitespace-nowrap shrink-0 py-1.5 transition-colors cursor-pointer ${
                   active
-                    ? 'text-slate-900 border-b-2 border-[#0f5132]'
-                    : 'text-slate-600 hover:text-slate-900 border-b-2 border-transparent'
+                    ? 'text-[#1d4ed8] font-semibold border-b-2 border-[#1d4ed8]'
+                    : 'text-[#575955] hover:text-[#161816] border-b-2 border-transparent'
                 }`}
               >
                 {item.label}
@@ -53,9 +53,9 @@ export function Header({ view, onNavigate }: Props) {
             <button
               type="button"
               onClick={() => onNavigate('check')}
-              className="px-4 py-2 text-sm font-semibold text-white bg-[#0f5132] hover:bg-[#0a3622] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="px-4 py-2 text-sm font-semibold text-white bg-[#1d4ed8] hover:bg-[#1e40af] rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              Launch Advisor
+              Check a coin
             </button>
           ) : (
             <WalletMultiButton />
@@ -63,9 +63,8 @@ export function Header({ view, onNavigate }: Props) {
         </div>
       </div>
 
-      {/* Compact mobile nav row */}
       <nav
-        className="md:hidden border-t border-slate-100 px-4 py-2 flex items-center gap-4 overflow-x-auto"
+        className="md:hidden border-t border-[#e5e4de] px-4 py-2 flex items-center gap-5 overflow-x-auto"
         aria-label="Mobile navigation"
       >
         {NAV_ITEMS.map((item) => {
@@ -76,7 +75,7 @@ export function Header({ view, onNavigate }: Props) {
               type="button"
               onClick={() => onNavigate(item.id)}
               className={`text-xs font-medium whitespace-nowrap shrink-0 py-1 ${
-                active ? 'text-[#0f5132] font-semibold' : 'text-slate-600'
+                active ? 'text-[#1d4ed8] font-semibold' : 'text-[#575955]'
               }`}
             >
               {item.label}

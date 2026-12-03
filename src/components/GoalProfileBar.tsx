@@ -1,57 +1,46 @@
-// Sonar — persistent Financial Goal & Risk Profile selector inside the workspace.
+// Sonar — everyday comfort-level selector (no finance jargon).
 
-import { GOAL_PRESETS } from '../lib/advisor';
-import { formatUsd } from '../lib/format';
-import type { FinancialGoal, FinancialProfile } from '../lib/types';
+import { COMFORT_PRESETS } from '../lib/advisor';
+import type { ComfortLevel, UserComfortProfile } from '../lib/types';
 
 interface Props {
-  profile: FinancialProfile;
-  onSelectGoal: (goal: FinancialGoal) => void;
+  profile: UserComfortProfile;
+  onSelectLevel: (level: ComfortLevel) => void;
 }
 
-const GOALS: FinancialGoal[] = ['preservation', 'balanced', 'alpha'];
+const LEVELS: ComfortLevel[] = ['safe', 'steady', 'explore'];
 
-export function GoalProfileBar({ profile, onSelectGoal }: Props) {
-  const activePreset = GOAL_PRESETS[profile.goal];
+export function GoalProfileBar({ profile, onSelectLevel }: Props) {
+  const active = COMFORT_PRESETS[profile.level];
 
   return (
-    <div className="bg-white border border-slate-200 rounded-xl px-5 py-3.5 mb-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+    <div className="bg-white border border-[#e5e4de] rounded-2xl px-5 py-3.5 mb-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
       <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-        <span className="text-xs font-semibold text-slate-500 whitespace-nowrap shrink-0">
-          Your financial goal
+        <span className="text-xs font-semibold text-[#575955] whitespace-nowrap shrink-0">
+          Your comfort level
         </span>
-        <div className="inline-flex items-center gap-1 p-1 bg-slate-100 rounded-lg self-start">
-          {GOALS.map((g) => {
-            const selected = profile.goal === g;
+        <div className="inline-flex items-center gap-1 p-1 bg-[#f2f1ec] rounded-xl self-start">
+          {LEVELS.map((lvl) => {
+            const selected = profile.level === lvl;
             return (
               <button
-                key={g}
+                key={lvl}
                 type="button"
-                onClick={() => onSelectGoal(g)}
-                className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                onClick={() => onSelectLevel(lvl)}
+                className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   selected
-                    ? 'bg-white text-slate-900 shadow-xs font-semibold'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-white text-[#161816] shadow-xs font-semibold'
+                    : 'text-[#575955] hover:text-[#161816]'
                 }`}
               >
-                {GOAL_PRESETS[g].label}
+                {COMFORT_PRESETS[lvl].label}
               </button>
             );
           })}
         </div>
       </div>
 
-      <div className="text-xs text-slate-600 flex flex-wrap items-center gap-x-2 gap-y-1 tabular-nums">
-        <span>Min pool {formatUsd(activePreset.minLiquidityUsd, { compact: true })}</span>
-        <span aria-hidden="true">·</span>
-        <span>Max single asset {activePreset.maxSingleAssetPct}%</span>
-        <span aria-hidden="true">·</span>
-        <span>
-          {activePreset.requireRevokedAuthorities
-            ? 'Revoked mint & freeze required'
-            : 'Allows unrevoked alpha pools'}
-        </span>
-      </div>
+      <p className="text-xs text-[#575955] leading-relaxed">{active.tagline}</p>
     </div>
   );
 }

@@ -1,37 +1,37 @@
-// Sonar — demo fixtures covering established, RWA, community, and high-risk Solana tokens.
+// Sonar — beginner-friendly demo fixtures covering everyday, savings, meme, and scam-risk coins.
 
 import type { TokenCheckResult, WalletDigestResult } from './types';
 
 export const SAMPLE_TOKENS = [
   {
     label: 'Jupiter (JUP)',
-    tag: 'Established DeFi',
+    hint: 'Popular everyday app coin',
     address: 'JUPAG1Q6Z1BZ1JGJZMB1H1YQNWYST8BZ6EHXMHMW3RLX',
   },
   {
-    label: 'Ondo Yield (USDY)',
-    tag: 'Tokenized RWA',
+    label: 'Ondo Dollars (USDY)',
+    hint: 'Digital dollar savings',
     address: 'A1KLoBrKBde8Ty9qtNQUtq3C2ortoC3u7twggz7sEto6',
   },
   {
     label: 'Bonk (BONK)',
-    tag: 'High-volume meme',
+    hint: 'Well-known meme coin',
     address: 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263',
   },
   {
     label: 'MoonPump (MPUMP)',
-    tag: 'Unverified launch',
+    hint: 'Brand-new risky coin',
     address: 'F4KERu6Pr0jectxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx',
   },
 ] as const;
 
 export const SAMPLE_WALLETS = [
   {
-    label: 'Balanced Portfolio',
+    label: 'Everyday starter wallet',
     address: 'Demo1111111111111111111111111111111111111',
   },
   {
-    label: 'Over-Concentrated Portfolio',
+    label: 'Meme-heavy wallet',
     address: 'Whale888888888888888888888888888888888888',
   },
 ] as const;
@@ -41,7 +41,7 @@ export const DEMO_TOKEN_CHECKS: Record<string, Omit<TokenCheckResult, 'demo'>> =
     address: 'JUPAG1Q6Z1BZ1JGJZMB1H1YQNWYST8BZ6EHXMHMW3RLX',
     name: 'Jupiter',
     symbol: 'JUP',
-    category: 'Solana DeFi Infrastructure',
+    plainSummary: 'The main coin behind Solana’s most widely used swap app.',
     priceUsd: 0.86,
     mintAuthorityRevoked: true,
     freezeAuthorityRevoked: true,
@@ -53,19 +53,27 @@ export const DEMO_TOKEN_CHECKS: Record<string, Omit<TokenCheckResult, 'demo'>> =
     reasons: [
       {
         level: 'green',
-        text: "Mint and freeze authority are both revoked — the team can't create new supply or lock your tokens.",
+        question: 'Can the creator print surprise coins or freeze yours?',
+        text: 'No. Both locks are permanently turned off—nobody can print extra supply or trap your coins.',
+        technicalDetail: 'Mint authority revoked · Freeze authority revoked',
       },
       {
         level: 'green',
-        text: "Its main pool holds $18.4M in liquidity, deep enough that a normal swap won't move the price.",
+        question: 'Can you easily cash back out to dollars?',
+        text: 'Yes. There is $18.4M waiting in the main exchange pool, so swapping $50 or $500 won’t move the price.',
+        technicalDetail: 'Top pool liquidity: $18.4M USD',
       },
       {
         level: 'green',
-        text: 'That pool has been trading for over a year and a half with consistent volume.',
+        question: 'Has it survived the first-week scam window?',
+        text: 'Yes. It has been actively trading on Solana for well over a year.',
+        technicalDetail: 'Pool age: ~1.6 years',
       },
       {
         level: 'green',
-        text: 'The top 10 wallets hold 22.5% of circulating supply — reasonably distributed.',
+        question: 'Do a few insiders own most of it?',
+        text: 'No. The 10 biggest wallets hold 22.5% combined, which is healthy for an established coin.',
+        technicalDetail: 'Top 10 holder concentration: 22.5%',
       },
     ],
   },
@@ -73,7 +81,7 @@ export const DEMO_TOKEN_CHECKS: Record<string, Omit<TokenCheckResult, 'demo'>> =
     address: 'A1KLoBrKBde8Ty9qtNQUtq3C2ortoC3u7twggz7sEto6',
     name: 'Ondo US Dollar Yield',
     symbol: 'USDY',
-    category: 'Tokenized Treasury RWA',
+    plainSummary: 'A digital dollar coin backed by US Treasury bills that slowly earns interest.',
     priceUsd: 1.07,
     mintAuthorityRevoked: false,
     freezeAuthorityRevoked: false,
@@ -85,19 +93,21 @@ export const DEMO_TOKEN_CHECKS: Record<string, Omit<TokenCheckResult, 'demo'>> =
     reasons: [
       {
         level: 'yellow',
-        text: 'Mint and freeze controls remain active by design for regulated RWA compliance — verify issuer custody terms before holding large size.',
+        question: 'Can the creator print or freeze coins?',
+        text: 'Yes—because this is a regulated bank-backed dollar product, the company keeps admin controls like a traditional bank account.',
+        technicalDetail: 'Active mint & freeze authority (regulated RWA issuer)',
       },
       {
         level: 'green',
-        text: 'Main Solana pool holds $4.9M in liquidity and has traded for over 13 months.',
+        question: 'Can you easily cash back out?',
+        text: 'Yes. Nearly $4.9M is available in its Solana pool and it has been live for over a year.',
+        technicalDetail: 'Top pool liquidity: $4.85M · Age: ~13 months',
       },
       {
         level: 'yellow',
-        text: 'Top 10 wallets hold 38.2% of onchain supply, typical for institutional yield wrappers.',
-      },
-      {
-        level: 'green',
-        text: 'Steady net buying (1.24 buy-to-sell ratio) over the last 24 hours.',
+        question: 'Who holds most of the supply?',
+        text: 'The top 10 wallets hold 38.2%, mostly large savings accounts and institutional treasuries.',
+        technicalDetail: 'Top 10 holder concentration: 38.2%',
       },
     ],
   },
@@ -105,7 +115,7 @@ export const DEMO_TOKEN_CHECKS: Record<string, Omit<TokenCheckResult, 'demo'>> =
     address: 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263',
     name: 'Bonk',
     symbol: 'BONK',
-    category: 'Community Meme Token',
+    plainSummary: 'Solana’s oldest dog meme coin—real community, but prices swing fast.',
     priceUsd: 0.000028,
     mintAuthorityRevoked: true,
     freezeAuthorityRevoked: true,
@@ -117,15 +127,15 @@ export const DEMO_TOKEN_CHECKS: Record<string, Omit<TokenCheckResult, 'demo'>> =
     reasons: [
       {
         level: 'green',
-        text: 'Mint and freeze authority are both revoked and the main pool has $6.2M in liquidity.',
-      },
-      {
-        level: 'green',
-        text: 'Established pool age — trading on Solana for over two years.',
+        question: 'Is the contract safe from creator tricks?',
+        text: 'Yes. Creator print and freeze switches are permanently disabled, and $6.2M sits in the pool.',
+        technicalDetail: 'Mint & freeze revoked · $6.2M liquidity · >2 years old',
       },
       {
         level: 'yellow',
-        text: 'More sellers than buyers in the last 24 hours (0.56 buy/sell ratio) — short-term momentum is leaning downward.',
+        question: 'What is the crowd doing today?',
+        text: 'More people have been cashing out than buying in the last 24 hours—expect bumpy price drops.',
+        technicalDetail: '24h buy/sell ratio: 0.56x',
       },
     ],
   },
@@ -133,7 +143,7 @@ export const DEMO_TOKEN_CHECKS: Record<string, Omit<TokenCheckResult, 'demo'>> =
     address: 'F4KERu6Pr0jectxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx',
     name: 'MoonPump',
     symbol: 'MPUMP',
-    category: 'New Micro-Cap Pool',
+    plainSummary: 'A brand-new unknown coin showing classic rug-pull warning signs.',
     priceUsd: 0.000041,
     mintAuthorityRevoked: false,
     freezeAuthorityRevoked: false,
@@ -145,27 +155,33 @@ export const DEMO_TOKEN_CHECKS: Record<string, Omit<TokenCheckResult, 'demo'>> =
     reasons: [
       {
         level: 'red',
-        text: 'The creator can still mint new tokens at will — your share of supply can be diluted overnight.',
+        question: 'Can the creator print surprise coins?',
+        text: 'Yes. The creator can print millions of free coins anytime and dump them, making yours worthless.',
+        technicalDetail: 'Mint authority: ACTIVE',
       },
       {
         level: 'red',
-        text: 'The creator can freeze token accounts, including yours, at any time.',
+        question: 'Can they lock you from selling?',
+        text: 'Yes. They kept a master freeze switch that can block your wallet from cashing out.',
+        technicalDetail: 'Freeze authority: ACTIVE',
       },
       {
         level: 'red',
-        text: 'Its only pool holds just $3,200 — even a small sell could crash the price.',
+        question: 'Is there enough cash to sell back out?',
+        text: 'No. There is only $3,200 in the whole pool—even a tiny sell order will crash the price.',
+        technicalDetail: 'Top pool liquidity: $3,200 USD',
       },
       {
         level: 'red',
-        text: 'That pool is only 6 hours old with almost no trading track record.',
+        question: 'Has it lasted past day one?',
+        text: 'No. This pool was created 6 hours ago. Most rug pulls happen in the first 24 hours.',
+        technicalDetail: 'Pool age: 6 hours',
       },
       {
         level: 'red',
-        text: 'The top 10 wallets hold 71.4% of supply — a few insiders could sink the price at any time.',
-      },
-      {
-        level: 'yellow',
-        text: 'Roughly 2.4 sells for every buy over the last 24 hours — exit pressure is building.',
+        question: 'Who owns the coins right now?',
+        text: 'Just 10 wallets control 71.4% of all coins. If they sell, the price drops near zero.',
+        technicalDetail: 'Top 10 holder share: 71.4%',
       },
     ],
   },
@@ -184,18 +200,40 @@ export const DEMO_WALLET_DIGESTS: Record<string, Omit<WalletDigestResult, 'demo'
       name: 'Jupiter',
       valueUsd: 1_240.1,
       change24hPct: 14.2,
-      category: 'DeFi',
+      bucket: 'core',
+      plainDescription: 'Popular Solana swap app coin',
     },
     tradeCountWeek: 5,
     holdings: [
-      { symbol: 'SOL', name: 'Solana', valueUsd: 2_210.0, change24hPct: 3.1, category: 'Core' },
-      { symbol: 'USDC', name: 'USD Coin', valueUsd: 1_370.27, change24hPct: 0.0, category: 'Stablecoin' },
-      { symbol: 'JUP', name: 'Jupiter', valueUsd: 1_240.1, change24hPct: 14.2, category: 'DeFi' },
+      {
+        symbol: 'SOL',
+        name: 'Solana',
+        valueUsd: 2_210.0,
+        change24hPct: 3.1,
+        bucket: 'core',
+        plainDescription: 'Main Solana coin (used for tiny network fees too)',
+      },
+      {
+        symbol: 'USDC',
+        name: 'Digital Dollars (USDC)',
+        valueUsd: 1_370.27,
+        change24hPct: 0.0,
+        bucket: 'cash',
+        plainDescription: 'Always worth $1.00 — safe place to park cash',
+      },
+      {
+        symbol: 'JUP',
+        name: 'Jupiter',
+        valueUsd: 1_240.1,
+        change24hPct: 14.2,
+        bucket: 'core',
+        plainDescription: 'Popular Solana swap app coin',
+      },
     ],
     note:
-      'Your wallet is worth $4,820.37 today, up $312.50 (6.9%) over the last week. ' +
-      'Jupiter (JUP) was the biggest mover, up 14.2% in the last day and now 25.7% of your portfolio. ' +
-      'You made 5 trades this week, banking $48.20 in realized gains, and you are sitting on $891.40 in unrealized gains across your current holdings.',
+      'Your wallet is at $4,820.37 today, up $312.50 (+6.9%) from last Sunday. ' +
+      'Most of that boost came from Jupiter (JUP), which rose 14.2% yesterday. ' +
+      'You still have $1,370.27 safely parked in digital dollars (USDC) that does not swing up or down, and zero high-risk meme coins.',
   },
   whale888888888888888888888888888888888888: {
     address: 'Whale888888888888888888888888888888888888',
@@ -209,18 +247,47 @@ export const DEMO_WALLET_DIGESTS: Record<string, Omit<WalletDigestResult, 'demo'
       name: 'Bonk',
       valueUsd: 6_474.0,
       change24hPct: -11.4,
-      category: 'Long Tail',
+      bucket: 'wildcard',
+      plainDescription: 'Fast-moving dog meme coin',
     },
     tradeCountWeek: 11,
     holdings: [
-      { symbol: 'BONK', name: 'Bonk', valueUsd: 6_474.0, change24hPct: -11.4, category: 'Long Tail' },
-      { symbol: 'SOL', name: 'Solana', valueUsd: 4_120.0, change24hPct: 2.4, category: 'Core' },
-      { symbol: 'USDY', name: 'Ondo US Dollar Yield', valueUsd: 1_400.0, change24hPct: 0.1, category: 'RWA' },
-      { symbol: 'USDC', name: 'USD Coin', valueUsd: 456.0, change24hPct: 0.0, category: 'Stablecoin' },
+      {
+        symbol: 'BONK',
+        name: 'Bonk',
+        valueUsd: 6_474.0,
+        change24hPct: -11.4,
+        bucket: 'wildcard',
+        plainDescription: 'Fast-moving dog meme coin',
+      },
+      {
+        symbol: 'SOL',
+        name: 'Solana',
+        valueUsd: 4_120.0,
+        change24hPct: 2.4,
+        bucket: 'core',
+        plainDescription: 'Main Solana coin',
+      },
+      {
+        symbol: 'USDY',
+        name: 'Ondo Savings Dollars',
+        valueUsd: 1_400.0,
+        change24hPct: 0.1,
+        bucket: 'cash',
+        plainDescription: 'Digital dollar savings backed by US Treasuries',
+      },
+      {
+        symbol: 'USDC',
+        name: 'Digital Dollars (USDC)',
+        valueUsd: 456.0,
+        change24hPct: 0.0,
+        bucket: 'cash',
+        plainDescription: 'Always worth $1.00 — safe spending cash',
+      },
     ],
     note:
-      'Your wallet is worth $12,450.00 today, down $640.80 (-4.9%) over the last week. ' +
-      'Bonk (BONK) drove most of the drop, down 11.4% in the last 24 hours while representing 52.0% of your total portfolio. ' +
-      'You executed 11 trades this week with $115.00 in realized losses, though you still hold $1,420.50 in unrealized gains overall.',
+      'Your wallet is at $12,450.00 today, down $640.80 (-4.9%) this week. ' +
+      'That drop happened because over half your wallet (52%) is sitting in one meme coin (Bonk), which fell 11.4% yesterday. ' +
+      'You have $1,856.00 in digital dollars for spending or emergencies, and moving a slice of Bonk into dollars would calm those daily swings.',
   },
 };

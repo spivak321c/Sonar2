@@ -1,4 +1,4 @@
-// Sonar — plain-English financial advisor for your Solana wallet.
+// Sonar — plain-English money friend for Solana newcomers.
 
 import { useEffect, useState } from 'react';
 import { SolanaWalletProvider } from './providers/SolanaWalletProvider';
@@ -11,17 +11,17 @@ import { WeeklyDigest } from './components/WeeklyDigest';
 import {
   appendDecisionEntry,
   clearDecisionLog,
-  GOAL_PRESETS,
+  COMFORT_PRESETS,
+  loadComfortProfile,
   loadDecisionLog,
-  loadFinancialProfile,
-  saveFinancialProfile,
+  saveComfortProfile,
 } from './lib/advisor';
 import { buildWeeklyDigest } from './lib/digest';
 import { SAMPLE_WALLETS } from './lib/demoData';
 import type {
+  ComfortLevel,
   DecisionEntry,
-  FinancialGoal,
-  FinancialProfile,
+  UserComfortProfile,
   WalletDigestResult,
 } from './lib/types';
 
@@ -44,31 +44,24 @@ export default function App() {
   const [selectedTokenAddress, setSelectedTokenAddress] = useState<string | undefined>(
     initial.tokenAddress
   );
-  const [profile, setProfile] = useState<FinancialProfile>(() => loadFinancialProfile());
+  const [profile, setProfile] = useState<UserComfortProfile>(() => loadComfortProfile());
   const [decisions, setDecisions] = useState<DecisionEntry[]>(() => loadDecisionLog());
   const [activeWallet, setActiveWallet] = useState<WalletDigestResult | null>(null);
   const [walletVerified, setWalletVerified] = useState(false);
 
-  // Preload balanced sample wallet in background so Pre-Swap Check has portfolio context immediately
   useEffect(() => {
     if (!activeWallet) {
       buildWeeklyDigest(SAMPLE_WALLETS[0].address).then(setActiveWallet).catch(() => {});
     }
   }, [activeWallet]);
 
-  function handleSelectGoal(goal: FinancialGoal) {
-    const next = GOAL_PRESETS[goal];
+  function handleSelectComfort(level: ComfortLevel) {
+    const next = COMFORT_PRESETS[level];
     setProfile(next);
-    saveFinancialProfile(next);
+    saveComfortProfile(next);
   }
 
-  function handleNavigate(
-    nextView: AppView,
-    opts?: { tokenAddress?: string; goal?: FinancialGoal }
-  ) {
-    if (opts?.goal) {
-      handleSelectGoal(opts.goal);
-    }
+  function handleNavigate(nextView: AppView, opts?: { tokenAddress?: string }) {
     if (opts?.tokenAddress) {
       setSelectedTokenAddress(opts.tokenAddress);
     }
@@ -87,7 +80,7 @@ export default function App() {
 
   return (
     <SolanaWalletProvider>
-      <div className="min-h-screen flex flex-col bg-[#f8fafc]">
+      <div className="min-h-screen flex flex-col bg-[#f7f7f4]">
         <Header view={view} onNavigate={(v) => handleNavigate(v)} />
 
         {view === 'landing' ? (
@@ -95,8 +88,8 @@ export default function App() {
             <Landing onNavigate={handleNavigate} />
           </main>
         ) : (
-          <main className="flex-1 w-full max-w-[1200px] mx-auto px-6 py-8">
-            <GoalProfileBar profile={profile} onSelectGoal={handleSelectGoal} />
+          <main className="flex-1 w-full max-w-[1160px] mx-auto px-6 py-8">
+            <GoalProfileBar profile={profile} onSelectLevel={handleSelectComfort} />
 
             {view === 'check' && (
               <PreSwapCheck

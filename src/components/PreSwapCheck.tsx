@@ -1,15 +1,15 @@
-// Sonar — Pre-swap check view with goal-fit analysis, swap sizing simulation, and approval gate.
+// Sonar — Pre-swap Scam Check with dollar-first simulation and beginner speed-bump protection.
 
 import { useEffect, useState } from 'react';
-import { Check, CheckCircle2, Share2, XCircle } from 'lucide-react';
+import { AlertTriangle, Check, CheckCircle2, Share2, XCircle } from 'lucide-react';
 import { checkToken } from '../lib/verdict';
-import { evaluatePersonalFit, GOAL_PRESETS } from '../lib/advisor';
+import { COMFORT_PRESETS, evaluatePersonalFit } from '../lib/advisor';
 import { SAMPLE_TOKENS } from '../lib/demoData';
 import { formatUsd } from '../lib/format';
 import type {
   DecisionEntry,
-  FinancialProfile,
   TokenCheckResult,
+  UserComfortProfile,
   WalletDigestResult,
 } from '../lib/types';
 import { VerdictCard } from './VerdictCard';
@@ -17,13 +17,13 @@ import { Attribution } from './Attribution';
 
 interface Props {
   initialTokenAddress?: string;
-  profile: FinancialProfile;
+  profile: UserComfortProfile;
   activeWallet: WalletDigestResult | null;
   walletVerified: boolean;
   onLogDecision: (entry: Omit<DecisionEntry, 'id' | 'timestamp'>) => void;
 }
 
-const SWAP_AMOUNTS = [100, 250, 1000, 2500];
+const DOLLAR_AMOUNTS = [20, 50, 100, 500];
 
 export function PreSwapCheck({
   initialTokenAddress,
@@ -33,11 +33,12 @@ export function PreSwapCheck({
   onLogDecision,
 }: Props) {
   const [address, setAddress] = useState(initialTokenAddress ?? '');
-  const [swapUsd, setSwapUsd] = useState<number>(250);
+  const [buyUsd, setBuyUsd] = useState<number>(50);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<TokenCheckResult | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [consentChecked, setConsentChecked] = useState(false);
+  const [speedBumpText, setSpeedBumpText] = useState('');
+  const [safeConfirm, setSafeConfirm] = useState(false);
   const [decisionStatus, setDecisionStatus] = useState<'approved' | 'skipped' | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
 
@@ -48,13 +49,14 @@ export function PreSwapCheck({
     setLoading(true);
     setError(null);
     setResult(null);
-    setConsentChecked(false);
+    setSpeedBumpText('');
+    setSafeConfirm(false);
     setDecisionStatus(null);
     try {
       const r = await checkToken(clean);
       setResult(r);
     } catch {
-      setError('Could not inspect that token address. Check the address format and try again.');
+      setError('Could not inspect that address. Double check what you pasted and try again.');
     } finally {
       setLoading(false);
     }
@@ -70,8 +72,14 @@ export function PreSwapCheck({
   }, [initialTokenAddress]);
 
   const personalFit = result
-    ? evaluatePersonalFit(result, profile, swapUsd, activeWallet)
+    ? evaluatePersonalFit(result, profile, buyUsd, activeWallet)
     : null;
+
+  const canApprove = personalFit
+    ? personalFit.needsSpeedBump
+      ? speedBumpText.trim().toUpperCase() === 'RISK'
+      : safeConfirm
+    : false;
 
   function handleShareLink() {
     if (!result) return;
@@ -83,38 +91,34 @@ export function PreSwapCheck({
     setTimeout(() => setCopiedLink(false), 2000);
   }
 
-  function handleApproveOrSkip(kind: 'swap_approved' | 'swap_skipped') {
+  function handleRecord(kind: 'buy_approved' | 'buy_skipped') {
     if (!result || !personalFit) return;
     onLogDecision({
       type: kind,
       subject: `${result.name} (${result.symbol})`,
       verdict: result.verdict,
-      amountUsd: swapUsd,
-      goal: profile.goal,
+      amountUsd: buyUsd,
+      comfortLevel: profile.level,
       walletSigned: walletVerified,
       summary:
-        kind === 'swap_approved'
-          ? `Approved ${formatUsd(swapUsd)} swap plan under ${GOAL_PRESETS[profile.goal].label}`
-          : `Skipped ${formatUsd(swapUsd)} swap (${personalFit.headline})`,
+        kind === 'buy_approved'
+          ? `Decided to buy ${formatUsd(buyUsd)} (${COMFORT_PRESETS[profile.level].label})`
+          : `Skipped buying ${formatUsd(buyUsd)} — ${personalFit.headline}`,
     });
-    setDecisionStatus(kind === 'swap_approved' ? 'approved' : 'skipped');
+    setDecisionStatus(kind === 'buy_approved' ? 'approved' : 'skipped');
   }
 
   return (
     <div>
-      <div className="bg-white border border-slate-200 rounded-xl p-6 mb-6">
+      <div className="bg-white border border-[#e5e4de] rounded-2xl p-6 mb-6">
         <div className="flex flex-wrap items-start justify-between gap-4 mb-4">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-              Pre-swap safety & goal check
+            <h1 className="text-2xl font-bold tracking-tight text-[#161816]">
+              Scam & safety check
             </h1>
-            <p className="text-sm text-slate-600 mt-1 max-w-2xl">
-              Paste any Solana SPL token or tokenized RWA address. Sonar inspects mint/freeze
-              authorities, pool depth, age, holder concentration, and 24h trade flow against your{' '}
-              <span className="font-medium text-slate-900">
-                {GOAL_PRESETS[profile.goal].label}
-              </span>{' '}
-              rules.
+            <p className="text-sm text-[#575955] mt-1 max-w-2xl">
+              Paste a coin link or address someone sent you, pick how many dollars you’re thinking
+              of putting in, and get a straight answer before spending a cent.
             </p>
           </div>
 
@@ -122,7 +126,7 @@ export function PreSwapCheck({
             <button
               type="button"
               onClick={handleShareLink}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#161816] bg-[#f7f7f4] hover:bg-[#efeee8] border border-[#e5e4de] rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               {copiedLink ? (
                 <>
@@ -132,7 +136,7 @@ export function PreSwapCheck({
               ) : (
                 <>
                   <Share2 className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Share check link</span>
+                  <span>Share check with a friend</span>
                 </>
               )}
             </button>
@@ -147,23 +151,23 @@ export function PreSwapCheck({
           }}
         >
           <input
-            className="flex-1 min-w-0 px-3.5 py-2.5 text-sm font-mono bg-white border border-slate-300 rounded-lg text-slate-900 placeholder:font-sans placeholder:text-slate-400"
-            placeholder="Paste a Solana token mint address…"
+            className="flex-1 min-w-0 px-3.5 py-2.5 text-sm font-mono bg-white border border-[#d6d4cc] rounded-xl text-[#161816] placeholder:font-sans placeholder:text-[#7c7e78]"
+            placeholder="Paste a Solana coin address…"
             value={address}
             onChange={(e) => setAddress(e.target.value)}
-            aria-label="Solana token address"
+            aria-label="Solana coin address"
           />
 
-          <div className="inline-flex items-center gap-1 p-1 bg-slate-100 rounded-lg shrink-0">
-            {SWAP_AMOUNTS.map((amt) => (
+          <div className="inline-flex items-center gap-1 p-1 bg-[#f2f1ec] rounded-xl shrink-0">
+            {DOLLAR_AMOUNTS.map((amt) => (
               <button
                 key={amt}
                 type="button"
-                onClick={() => setSwapUsd(amt)}
-                className={`px-2.5 py-1.5 text-xs font-mono tabular-nums rounded-md transition-colors cursor-pointer ${
-                  swapUsd === amt
-                    ? 'bg-white text-slate-900 shadow-xs font-semibold'
-                    : 'text-slate-600 hover:text-slate-900'
+                onClick={() => setBuyUsd(amt)}
+                className={`px-2.5 py-1.5 text-xs font-mono tabular-nums rounded-lg transition-colors cursor-pointer ${
+                  buyUsd === amt
+                    ? 'bg-white text-[#161816] shadow-xs font-bold'
+                    : 'text-[#575955] hover:text-[#161816]'
                 }`}
               >
                 ${amt}
@@ -174,14 +178,14 @@ export function PreSwapCheck({
           <button
             type="submit"
             disabled={loading}
-            className="px-5 py-2.5 text-sm font-semibold text-white bg-[#0f5132] hover:bg-[#0a3622] rounded-lg transition-colors disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
+            className="px-5 py-2.5 text-sm font-semibold text-white bg-[#1d4ed8] hover:bg-[#1e40af] rounded-xl transition-colors disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
           >
-            {loading ? 'Inspecting…' : 'Check token'}
+            {loading ? 'Checking…' : 'Check this coin'}
           </button>
         </form>
 
-        <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-slate-500">
-          <span>Samples:</span>
+        <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-[#575955]">
+          <span>Try one:</span>
           {SAMPLE_TOKENS.map((s) => {
             const active = result?.address.toLowerCase() === s.address.toLowerCase();
             return (
@@ -189,13 +193,13 @@ export function PreSwapCheck({
                 key={s.address}
                 type="button"
                 onClick={() => runCheck(s.address)}
-                className={`px-2.5 py-1 rounded-md border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`px-3 py-1.5 rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   active
-                    ? 'bg-slate-900 text-white border-slate-900 font-medium'
-                    : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
+                    ? 'bg-[#161816] text-white border-[#161816] font-medium'
+                    : 'bg-white text-[#161816] border-[#e5e4de] hover:border-[#b8b6ad]'
                 }`}
               >
-                {s.label}
+                {s.label} · {s.hint}
               </button>
             );
           })}
@@ -203,15 +207,15 @@ export function PreSwapCheck({
       </div>
 
       {error && (
-        <div className="p-4 bg-[#fef2f2] border border-[#fecaca] text-[#7f1d1d] rounded-xl text-sm mb-6">
+        <div className="p-4 bg-[#fef2f2] border border-[#fecaca] text-[#7f1d1d] rounded-2xl text-sm mb-6">
           {error}
         </div>
       )}
 
       {loading && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 animate-pulse">
-          <div className="lg:col-span-7 h-72 bg-white border border-slate-200 rounded-xl" />
-          <div className="lg:col-span-5 h-72 bg-white border border-slate-200 rounded-xl" />
+          <div className="lg:col-span-7 h-72 bg-white border border-[#e5e4de] rounded-2xl" />
+          <div className="lg:col-span-5 h-72 bg-white border border-[#e5e4de] rounded-2xl" />
         </div>
       )}
 
@@ -221,39 +225,32 @@ export function PreSwapCheck({
             <VerdictCard result={result} />
           </div>
 
-          {/* Right column: Goal Fit + Explicit Approval Gate */}
-          <div className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-6">
-            <div className="pb-4 border-b border-slate-100">
-              <div className="text-xs font-semibold text-[#0f5132]">
-                Personal fit · {GOAL_PRESETS[profile.goal].label}
+          {/* Right column: Dollar-first sanity check + Protective Speed Bump */}
+          <div className="lg:col-span-5 bg-white border border-[#e5e4de] rounded-2xl p-6">
+            <div className="pb-4 border-b border-[#efeee8]">
+              <div className="text-xs font-semibold text-[#1d4ed8]">
+                If you put {formatUsd(buyUsd)} in · {COMFORT_PRESETS[profile.level].label}
               </div>
-              <h2 className="text-lg font-bold text-slate-900 mt-1">
-                {formatUsd(swapUsd)} swap impact analysis
-              </h2>
-              <p className="text-sm text-slate-600 mt-1 leading-relaxed">{personalFit.headline}</p>
+              <h2 className="text-lg font-bold text-[#161816] mt-1">{personalFit.headline}</h2>
             </div>
 
-            {/* Simulated sizing metrics */}
-            <div className="grid grid-cols-2 gap-3 my-4 py-3 px-3.5 bg-slate-50 border border-slate-200/80 rounded-lg text-xs">
-              <div>
-                <div className="text-slate-500">Est. price impact</div>
-                <div className="font-mono tabular-nums font-semibold text-slate-900 mt-0.5">
-                  {personalFit.estimatedSlippagePct !== null
-                    ? `${personalFit.estimatedSlippagePct < 0.01 ? '<0.01' : personalFit.estimatedSlippagePct.toFixed(2)}%`
-                    : '—'}
+            {/* Dollar-to-coin sanity check */}
+            <div className="my-4 py-3.5 px-4 bg-[#f7f7f4] border border-[#e5e4de] rounded-xl space-y-2 text-xs">
+              {personalFit.estimatedCoinsReceived !== null && (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[#575955]">Your {formatUsd(buyUsd)} gets about</span>
+                  <span className="font-mono tabular-nums font-bold text-[#161816]">
+                    {personalFit.estimatedCoinsReceived >= 100
+                      ? Math.round(personalFit.estimatedCoinsReceived).toLocaleString()
+                      : personalFit.estimatedCoinsReceived.toFixed(2)}{' '}
+                    {result.symbol}
+                  </span>
                 </div>
-              </div>
-              <div>
-                <div className="text-slate-500">Post-swap wallet weight</div>
-                <div className="font-mono tabular-nums font-semibold text-slate-900 mt-0.5">
-                  {personalFit.projectedWeightPct !== null
-                    ? `${personalFit.projectedWeightPct.toFixed(1)}% (cap ${profile.maxSingleAssetPct}%)`
-                    : `Load wallet to calculate`}
-                </div>
-              </div>
+              )}
+              <p className="text-[#454743] leading-relaxed">{personalFit.cashOutRiskNote}</p>
             </div>
 
-            <ul className="space-y-2.5 mb-5">
+            <ul className="space-y-3 mb-5">
               {personalFit.checks.map((c, idx) => (
                 <li key={idx} className="flex items-start gap-2.5 text-sm">
                   {c.passed ? (
@@ -268,63 +265,102 @@ export function PreSwapCheck({
                     />
                   )}
                   <div>
-                    <div className="font-medium text-slate-900">{c.label}</div>
-                    <div className="text-xs text-slate-600 leading-relaxed">{c.detail}</div>
+                    <div className="font-semibold text-[#161816] text-xs">{c.question}</div>
+                    <div className="text-xs text-[#575955] leading-relaxed mt-0.5">
+                      {c.plainAnswer}
+                    </div>
                   </div>
                 </li>
               ))}
             </ul>
 
-            {/* Explicit approval gate */}
-            <div className="pt-4 border-t border-slate-100">
+            {/* Protective Speed Bump / Decision Saver */}
+            <div className="pt-4 border-t border-[#efeee8]">
               {decisionStatus ? (
                 <div
-                  className={`p-3.5 rounded-lg text-sm flex items-center gap-2 ${
+                  className={`p-3.5 rounded-xl text-xs leading-relaxed flex items-center gap-2 ${
                     decisionStatus === 'approved'
                       ? 'bg-[#f0fdf4] border border-[#bbf7d0] text-[#14532d]'
-                      : 'bg-slate-50 border border-slate-200 text-slate-700'
+                      : 'bg-[#f7f7f4] border border-[#e5e4de] text-[#161816]'
                   }`}
                 >
                   <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>
                     {decisionStatus === 'approved'
-                      ? `Approved ${formatUsd(swapUsd)} swap plan recorded in your Decision Log.`
-                      : `Logged skipped swap for ${result.symbol} in your Decision Log.`}
+                      ? `Saved your ${formatUsd(buyUsd)} buy choice for ${result.symbol} in Past Choices.`
+                      : `Smart move—saved that you skipped ${result.symbol}.`}
                   </span>
                 </div>
+              ) : personalFit.needsSpeedBump ? (
+                <div className="space-y-3">
+                  <div className="p-3 rounded-xl bg-[#fffbeb] border border-[#fde68a] text-[#78350f] text-xs leading-relaxed flex items-start gap-2">
+                    <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                    <span>
+                      <strong>Protective speed bump:</strong> This coin failed safety checks for
+                      your comfort level. To log a buy anyway, type <strong>RISK</strong> below.
+                    </span>
+                  </div>
+
+                  <input
+                    type="text"
+                    value={speedBumpText}
+                    onChange={(e) => setSpeedBumpText(e.target.value)}
+                    placeholder='Type "RISK" to unlock buy log'
+                    aria-label="Type RISK to confirm risky decision"
+                    className="w-full px-3 py-2 text-xs font-mono bg-white border border-[#d6d4cc] rounded-lg text-[#161816]"
+                  />
+
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleRecord('buy_skipped')}
+                      className="flex-1 px-4 py-2.5 text-xs font-semibold text-white bg-[#161816] hover:bg-black rounded-xl transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      Skip this coin
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!canApprove}
+                      onClick={() => handleRecord('buy_approved')}
+                      className="px-4 py-2.5 text-xs font-semibold text-[#b91c1c] bg-white border border-[#fecaca] hover:bg-[#fef2f2] rounded-xl transition-colors disabled:opacity-40 cursor-pointer whitespace-nowrap"
+                    >
+                      Log risky buy anyway
+                    </button>
+                  </div>
+                </div>
               ) : (
-                <>
-                  <label className="flex items-start gap-2.5 text-xs text-slate-600 mb-3 cursor-pointer">
+                <div className="space-y-3">
+                  <label className="flex items-start gap-2.5 text-xs text-[#575955] cursor-pointer">
                     <input
                       type="checkbox"
-                      checked={consentChecked}
-                      onChange={(e) => setConsentChecked(e.target.checked)}
-                      className="mt-0.5 rounded border-slate-300 text-[#0f5132] focus:ring-[#0f5132]"
+                      checked={safeConfirm}
+                      onChange={(e) => setSafeConfirm(e.target.checked)}
+                      className="mt-0.5 rounded border-[#d6d4cc] text-[#1d4ed8]"
                     />
                     <span>
-                      I reviewed these onchain signals and explicitly approve logging this swap
-                      decision (read-only simulation; no funds move).
+                      I read the safety checks and want to save my {formatUsd(buyUsd)} buy plan
+                      (read-only note; no transaction is sent).
                     </span>
                   </label>
 
                   <div className="flex flex-wrap gap-2">
                     <button
                       type="button"
-                      disabled={!consentChecked}
-                      onClick={() => handleApproveOrSkip('swap_approved')}
-                      className="flex-1 px-4 py-2 text-xs font-semibold text-white bg-[#0f5132] hover:bg-[#0a3622] rounded-lg transition-colors disabled:opacity-45 cursor-pointer whitespace-nowrap"
+                      disabled={!canApprove}
+                      onClick={() => handleRecord('buy_approved')}
+                      className="flex-1 px-4 py-2.5 text-xs font-semibold text-white bg-[#1d4ed8] hover:bg-[#1e40af] rounded-xl transition-colors disabled:opacity-45 cursor-pointer whitespace-nowrap"
                     >
-                      Approve swap plan
+                      Save {formatUsd(buyUsd)} buy plan
                     </button>
                     <button
                       type="button"
-                      onClick={() => handleApproveOrSkip('swap_skipped')}
-                      className="px-4 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+                      onClick={() => handleRecord('buy_skipped')}
+                      className="px-4 py-2.5 text-xs font-medium text-[#575955] bg-white border border-[#e5e4de] hover:bg-[#f7f7f4] rounded-xl transition-colors cursor-pointer whitespace-nowrap"
                     >
-                      Skip swap
+                      Skip for now
                     </button>
                   </div>
-                </>
+                </div>
               )}
             </div>
           </div>

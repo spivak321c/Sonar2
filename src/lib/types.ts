@@ -1,28 +1,32 @@
-// Shared types for Sonar — plain-English Solana wallet advisor.
+// Shared types for Sonar — plain-English Solana money friend for everyday users.
 
 export type VerdictLevel = 'green' | 'yellow' | 'red';
 
-export type FinancialGoal = 'preservation' | 'balanced' | 'alpha';
+export type ComfortLevel = 'safe' | 'steady' | 'explore';
 
-export interface FinancialProfile {
-  goal: FinancialGoal;
+export type MoneyBucket = 'cash' | 'core' | 'wildcard';
+
+export interface UserComfortProfile {
+  level: ComfortLevel;
   minLiquidityUsd: number;
   minPoolAgeHours: number;
-  maxSingleAssetPct: number;
-  maxTop10HolderPct: number;
-  requireRevokedAuthorities: boolean;
+  maxSingleCoinPct: number;
+  maxWildcardPct: number;
+  allowCreatorControls: boolean;
 }
 
 export interface VerdictReason {
   level: VerdictLevel;
+  question: string;
   text: string;
+  technicalDetail?: string;
 }
 
 export interface TokenCheckResult {
   address: string;
   name: string;
   symbol: string;
-  category?: string;
+  plainSummary?: string;
   priceUsd: number | null;
   mintAuthorityRevoked: boolean | null;
   freezeAuthorityRevoked: boolean | null;
@@ -38,14 +42,15 @@ export interface TokenCheckResult {
 export interface PersonalFitEvaluation {
   status: 'aligned' | 'caution' | 'mismatch';
   headline: string;
-  estimatedSlippagePct: number | null;
+  estimatedCoinsReceived: number | null;
+  cashOutRiskNote: string;
   projectedWeightPct: number | null;
+  needsSpeedBump: boolean;
   checks: Array<{
-    label: string;
+    question: string;
     passed: boolean;
-    detail: string;
+    plainAnswer: string;
   }>;
-  recommendedAction: string;
 }
 
 export interface WalletHolding {
@@ -53,7 +58,8 @@ export interface WalletHolding {
   name: string;
   valueUsd: number;
   change24hPct: number;
-  category?: 'Core' | 'DeFi' | 'Stablecoin' | 'RWA' | 'Long Tail';
+  bucket?: MoneyBucket;
+  plainDescription?: string;
 }
 
 export interface WalletDigestResult {
@@ -70,12 +76,12 @@ export interface WalletDigestResult {
   demo: boolean;
 }
 
-export interface AdvisorAlert {
+export interface AdvisorNudge {
   id: string;
   level: VerdictLevel;
   title: string;
   detail: string;
-  suggestedAction?: {
+  action?: {
     label: string;
     summary: string;
     subject: string;
@@ -85,11 +91,11 @@ export interface AdvisorAlert {
 export interface DecisionEntry {
   id: string;
   timestamp: string;
-  type: 'swap_approved' | 'swap_skipped' | 'rebalance_approved';
+  type: 'buy_approved' | 'buy_skipped' | 'tidy_approved';
   subject: string;
   verdict: VerdictLevel;
   summary: string;
   amountUsd?: number;
-  goal: FinancialGoal;
+  comfortLevel: ComfortLevel;
   walletSigned?: boolean;
 }

@@ -1,8 +1,5 @@
-// Sonar — pre-swap verdict engine.
-//
-// Turns raw CoinGecko onchain data (token security, pools, holders, trades)
-// into one plain-English verdict with reasons a newcomer can act on. Falls
-// back to demo fixtures when the live calls are unavailable.
+// Sonar — plain-English scam & safety translator for Solana coins.
+// Turns CoinGecko onchain signals into simple Yes/No safety answers any beginner understands.
 
 import {
   fetchTokenInfo,
@@ -35,12 +32,11 @@ export async function checkToken(rawAddress: string): Promise<TokenCheckResult> 
   if (anyDemo) {
     const fixture = DEMO_TOKEN_CHECKS[key];
     if (fixture) return { ...fixture, demo: true };
-    // Unknown address with no live data available — be upfront about it
-    // rather than inventing a verdict.
     return {
       address,
-      name: 'Unknown token',
+      name: 'Unknown coin',
       symbol: '?',
+      plainSummary: 'We could not look up this custom address in offline demo mode.',
       priceUsd: null,
       mintAuthorityRevoked: null,
       freezeAuthorityRevoked: null,
@@ -52,20 +48,17 @@ export async function checkToken(rawAddress: string): Promise<TokenCheckResult> 
       reasons: [
         {
           level: 'yellow',
+          question: 'Why are details unavailable?',
           text:
-            "This is demo mode (no live CoinGecko key configured yet), and this address " +
-            "isn't one of the two sample tokens. Try the sample addresses below, or add " +
-            "your API key — see the README.",
+            'Sonar is running with sample data right now (no COINGECKO_API_KEY configured on the server yet). Try one of the sample coins below, or add your key in Settings > Secrets.',
         },
       ],
       demo: true,
     };
   }
 
-  // ---- live parsing (defensive — CoinGecko's exact field names can shift
-  // between endpoint versions, so every access is optional-chained) --------
   const attrs = info.data?.data?.attributes ?? {};
-  const name: string = attrs.name ?? 'Unknown token';
+  const name: string = attrs.name ?? 'Unknown coin';
   const symbol: string = attrs.symbol ?? '?';
   const priceUsd: number | null = attrs.price_usd ? Number(attrs.price_usd) : null;
   const mintAuthorityRevoked: boolean | null =
@@ -101,52 +94,127 @@ export async function checkToken(rawAddress: string): Promise<TokenCheckResult> 
   const reasons: VerdictReason[] = [];
 
   if (mintAuthorityRevoked === false) {
-    reasons.push({ level: 'red', text: "The creator can still mint new tokens at will — your share of supply can be diluted overnight." });
+    reasons.push({
+      level: 'red',
+      question: 'Can the creator print surprise coins?',
+      text: 'Yes. The creator can print unlimited new coins anytime and make yours worthless.',
+      technicalDetail: 'Mint authority: ACTIVE',
+    });
   } else if (mintAuthorityRevoked === true) {
-    reasons.push({ level: 'green', text: "Mint authority is revoked — no one can create more supply." });
+    reasons.push({
+      level: 'green',
+      question: 'Can the creator print surprise coins?',
+      text: 'No. Nobody can print more coins out of thin air.',
+      technicalDetail: 'Mint authority: revoked',
+    });
   }
 
   if (freezeAuthorityRevoked === false) {
-    reasons.push({ level: 'red', text: "The creator can freeze token accounts, including yours, at any time." });
+    reasons.push({
+      level: 'red',
+      question: 'Can they lock you from selling?',
+      text: 'Yes. The creator kept a master freeze switch that can block your wallet from cashing out.',
+      technicalDetail: 'Freeze authority: ACTIVE',
+    });
   } else if (freezeAuthorityRevoked === true) {
-    reasons.push({ level: 'green', text: "Freeze authority is revoked — no one can lock your tokens." });
+    reasons.push({
+      level: 'green',
+      question: 'Can they lock you from selling?',
+      text: 'No. Nobody has a switch to freeze your wallet.',
+      technicalDetail: 'Freeze authority: revoked',
+    });
   }
 
   if (topPoolLiquidityUsd !== null) {
     if (topPoolLiquidityUsd < 10_000) {
-      reasons.push({ level: 'red', text: `Its main pool holds just ${formatUsd(topPoolLiquidityUsd)} — even a small sell could crash the price.` });
+      reasons.push({
+        level: 'red',
+        question: 'Can you easily cash back out to dollars?',
+        text: `No. There is only ${formatUsd(topPoolLiquidityUsd)} in the exchange pool—even a small sell could crash the price.`,
+        technicalDetail: `Top pool liquidity: ${formatUsd(topPoolLiquidityUsd)}`,
+      });
     } else if (topPoolLiquidityUsd < 100_000) {
-      reasons.push({ level: 'yellow', text: `Its main pool holds ${formatUsd(topPoolLiquidityUsd)} — thin enough that a large swap will move the price.` });
+      reasons.push({
+        level: 'yellow',
+        question: 'Can you easily cash back out to dollars?',
+        text: `Be careful. The pool only holds ${formatUsd(topPoolLiquidityUsd)}, so big trades could shift the price.`,
+        technicalDetail: `Top pool liquidity: ${formatUsd(topPoolLiquidityUsd)}`,
+      });
     } else {
-      reasons.push({ level: 'green', text: `Its main pool holds ${formatUsd(topPoolLiquidityUsd, { compact: true })}, deep enough that a normal-size swap won't move the price much.` });
+      reasons.push({
+        level: 'green',
+        question: 'Can you easily cash back out to dollars?',
+        text: `Yes. There is ${formatUsd(topPoolLiquidityUsd, { compact: true })} in the main pool, plenty for everyday swaps.`,
+        technicalDetail: `Top pool liquidity: ${formatUsd(topPoolLiquidityUsd, { compact: true })}`,
+      });
     }
   }
 
   if (topPoolAgeHours !== null) {
     if (topPoolAgeHours < 24) {
-      reasons.push({ level: 'red', text: `That pool is only ${formatAge(topPoolAgeHours)} — there is almost no track record yet.` });
+      reasons.push({
+        level: 'red',
+        question: 'Has it survived the first-week scam window?',
+        text: `No. This pool is only ${formatAge(topPoolAgeHours)}—most scams happen in the first 24 hours.`,
+        technicalDetail: `Pool age: ${formatAge(topPoolAgeHours)}`,
+      });
     } else if (topPoolAgeHours < 24 * 7) {
-      reasons.push({ level: 'yellow', text: `That pool is ${formatAge(topPoolAgeHours)} — still very new.` });
+      reasons.push({
+        level: 'yellow',
+        question: 'Has it survived the first-week scam window?',
+        text: `Not yet. It is only ${formatAge(topPoolAgeHours)}, so it is still very new.`,
+        technicalDetail: `Pool age: ${formatAge(topPoolAgeHours)}`,
+      });
     } else {
-      reasons.push({ level: 'green', text: `That pool has been trading for ${formatAge(topPoolAgeHours)}.` });
+      reasons.push({
+        level: 'green',
+        question: 'Has it survived the first-week scam window?',
+        text: `Yes. It has been trading on Solana for ${formatAge(topPoolAgeHours)}.`,
+        technicalDetail: `Pool age: ${formatAge(topPoolAgeHours)}`,
+      });
     }
   }
 
   if (top10HolderSharePct !== null) {
     if (top10HolderSharePct > 50) {
-      reasons.push({ level: 'red', text: `The top 10 wallets hold ${top10HolderSharePct.toFixed(0)}% of supply — a few wallets could sink the price at any time.` });
+      reasons.push({
+        level: 'red',
+        question: 'Do a few insiders own most of it?',
+        text: `Yes. Just 10 wallets own ${top10HolderSharePct.toFixed(0)}% of the coins—if they sell, the price crashes.`,
+        technicalDetail: `Top 10 holder share: ${top10HolderSharePct.toFixed(1)}%`,
+      });
     } else if (top10HolderSharePct > 30) {
-      reasons.push({ level: 'yellow', text: `The top 10 wallets hold ${top10HolderSharePct.toFixed(0)}% of supply — fairly concentrated.` });
+      reasons.push({
+        level: 'yellow',
+        question: 'Do a few insiders own most of it?',
+        text: `Somewhat. The top 10 wallets hold ${top10HolderSharePct.toFixed(0)}% of supply.`,
+        technicalDetail: `Top 10 holder share: ${top10HolderSharePct.toFixed(1)}%`,
+      });
     } else {
-      reasons.push({ level: 'green', text: `The top 10 wallets hold ${top10HolderSharePct.toFixed(0)}% of supply — reasonably spread out.` });
+      reasons.push({
+        level: 'green',
+        question: 'Do a few insiders own most of it?',
+        text: `No. The top 10 wallets hold ${top10HolderSharePct.toFixed(0)}%, which is fairly spread out.`,
+        technicalDetail: `Top 10 holder share: ${top10HolderSharePct.toFixed(1)}%`,
+      });
     }
   }
 
   if (buyVsSellRatio24h !== null && Number.isFinite(buyVsSellRatio24h)) {
     if (buyVsSellRatio24h < 0.6) {
-      reasons.push({ level: 'yellow', text: "More people have been selling than buying recently — sell pressure is building." });
+      reasons.push({
+        level: 'yellow',
+        question: 'What is the crowd doing today?',
+        text: 'More people are cashing out than buying right now—expect bumpy price drops.',
+        technicalDetail: `24h buy/sell ratio: ${buyVsSellRatio24h.toFixed(2)}x`,
+      });
     } else if (buyVsSellRatio24h > 1.5) {
-      reasons.push({ level: 'green', text: "Buying has outpaced selling recently." });
+      reasons.push({
+        level: 'green',
+        question: 'What is the crowd doing today?',
+        text: 'More people are buying than selling over the last 24 hours.',
+        technicalDetail: `24h buy/sell ratio: ${buyVsSellRatio24h.toFixed(2)}x`,
+      });
     }
   }
 
@@ -156,7 +224,7 @@ export async function checkToken(rawAddress: string): Promise<TokenCheckResult> 
     address,
     name,
     symbol,
-    category: 'Solana Onchain Token',
+    plainSummary: 'Live Solana token checked directly via CoinGecko onchain data.',
     priceUsd,
     mintAuthorityRevoked,
     freezeAuthorityRevoked,

@@ -1,224 +1,161 @@
-// Sonar — YC-style startup landing page with an interactive live advisor preview.
+// Sonar — warm, everyday beginner-first home page with live jargon translator.
 
 import { useState } from 'react';
-import { ArrowRight, CheckCircle2, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { ArrowRight, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { DEMO_TOKEN_CHECKS, SAMPLE_TOKENS } from '../lib/demoData';
-import { GOAL_PRESETS } from '../lib/advisor';
-import { formatAge, formatUsd } from '../lib/format';
-import type { FinancialGoal } from '../lib/types';
 import type { AppView } from './Header';
 
 interface Props {
-  onNavigate: (view: AppView, opts?: { tokenAddress?: string; goal?: FinancialGoal }) => void;
+  onNavigate: (view: AppView, opts?: { tokenAddress?: string }) => void;
 }
 
 export function Landing({ onNavigate }: Props) {
-  const [previewTokenKey, setPreviewTokenKey] = useState<'jup' | 'mpump'>('jup');
-  const [previewGoal, setPreviewGoal] = useState<FinancialGoal>('balanced');
+  const [scenario, setScenario] = useState<'scam' | 'safe'>('scam');
 
   const token =
-    previewTokenKey === 'jup'
-      ? DEMO_TOKEN_CHECKS[SAMPLE_TOKENS[0].address.toLowerCase()]
-      : DEMO_TOKEN_CHECKS[SAMPLE_TOKENS[3].address.toLowerCase()];
-
-  const goalPreset = GOAL_PRESETS[previewGoal];
-  const isSafe = token.verdict === 'green';
-  const meetsLiquidity = (token.topPoolLiquidityUsd ?? 0) >= goalPreset.minLiquidityUsd;
+    scenario === 'scam'
+      ? DEMO_TOKEN_CHECKS[SAMPLE_TOKENS[3].address.toLowerCase()]
+      : DEMO_TOKEN_CHECKS[SAMPLE_TOKENS[0].address.toLowerCase()];
 
   return (
-    <div className="bg-[#f8fafc] text-slate-900">
-      {/* 1. Asymmetric 2-Column Hero */}
-      <section className="max-w-[1200px] mx-auto px-6 pt-14 pb-20 lg:pt-20 lg:pb-24">
+    <div className="bg-[#f7f7f4] text-[#161816]">
+      {/* 1. Asymmetric 2-Column Editorial Hero */}
+      <section className="max-w-[1160px] mx-auto px-6 pt-14 pb-20 lg:pt-20 lg:pb-24">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-stretch">
           <div className="lg:col-span-6 flex flex-col justify-center">
-            <div className="text-xs font-medium text-slate-500 flex flex-wrap items-center gap-2 mb-4">
-              <span className="text-[#0f5132] font-semibold">Solana Wallet Advisor</span>
+            <div className="text-xs font-medium text-[#575955] flex flex-wrap items-center gap-2 mb-4">
+              <span className="text-[#1d4ed8] font-semibold">For everyday Solana newcomers</span>
               <span aria-hidden="true">·</span>
               <span>Data by CoinGecko API</span>
             </div>
 
             <h1
-              className="font-bold tracking-tight text-slate-900 leading-[1.08] mb-5"
-              style={{ fontSize: 'clamp(2.25rem, 3.8vw, 3.4rem)' }}
+              className="font-bold tracking-tight text-[#161816] leading-[1.08] mb-5"
+              style={{ fontSize: 'clamp(2.25rem, 4vw, 3.5rem)' }}
             >
-              Know what you’re buying, and what moved your wallet.
+              Someone texted you a Solana coin. Is it safe?
             </h1>
 
-            <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-[54ch] mb-8">
-              Sonar is a plain-English financial advisor that sits next to your Solana wallet.
-              Check any token before you swap, get portfolio guidance calibrated to your risk
-              goal, and read a clear weekly note on your money.
+            <p className="text-base sm:text-lg text-[#454743] leading-relaxed max-w-[52ch] mb-8">
+              Crypto apps expect you to read charts, block explorers, and jargon like “mint
+              authority.” Sonar is the honest friend next to your wallet—checking any coin before
+              you spend $50 and explaining your money in plain English.
             </p>
 
             <div className="flex flex-wrap items-center gap-4 mb-8">
               <button
                 type="button"
                 onClick={() => onNavigate('check')}
-                className="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold text-white bg-[#0f5132] hover:bg-[#0a3622] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-2 px-5 py-3.5 text-sm font-semibold text-white bg-[#1d4ed8] hover:bg-[#1e40af] rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <span>Check a token before swapping</span>
+                <span>Check a coin before you buy</span>
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </button>
 
               <button
                 type="button"
                 onClick={() => onNavigate('advisor')}
-                className="inline-flex items-center gap-1.5 px-3 py-3 text-sm font-medium text-slate-700 hover:text-slate-900 underline underline-offset-4 whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-3 text-sm font-semibold text-[#161816] hover:text-[#1d4ed8] underline underline-offset-4 whitespace-nowrap shrink-0 cursor-pointer"
               >
-                Open Wallet Advisor
+                See how a wallet looks
               </button>
             </div>
 
-            <div className="text-xs text-slate-500 flex flex-wrap items-center gap-x-2.5 gap-y-1">
-              <span>Read-only by default</span>
+            <div className="text-xs text-[#666863] flex flex-wrap items-center gap-x-2.5 gap-y-1">
+              <span>No jargon</span>
               <span aria-hidden="true">·</span>
-              <span>Zero custody</span>
+              <span>No wallet required to try</span>
               <span aria-hidden="true">·</span>
-              <span>Explicit approval required before logging any action</span>
+              <span>Never touches your money</span>
             </div>
           </div>
 
-          {/* Right Column: Interactive Live Product Preview */}
+          {/* Right Column: Interactive Jargon-to-Human Translator */}
           <div className="lg:col-span-6 flex">
-            <div className="w-full bg-white border border-slate-200 rounded-xl p-6 flex flex-col justify-between">
+            <div className="w-full bg-white border border-[#e5e4de] rounded-2xl p-6 flex flex-col justify-between">
               <div>
-                <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
-                  <div className="inline-flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
+                <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#efeee8]">
+                  <span className="text-xs font-semibold text-[#575955]">
+                    Try translating a real scenario
+                  </span>
+                  <div className="inline-flex items-center gap-1 p-1 bg-[#f2f1ec] rounded-xl">
                     <button
                       type="button"
-                      onClick={() => setPreviewTokenKey('jup')}
-                      className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer ${
-                        previewTokenKey === 'jup'
-                          ? 'bg-white text-slate-900 shadow-xs font-semibold'
-                          : 'text-slate-600 hover:text-slate-900'
+                      onClick={() => setScenario('scam')}
+                      className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors cursor-pointer ${
+                        scenario === 'scam'
+                          ? 'bg-white text-[#161816] shadow-xs font-semibold'
+                          : 'text-[#575955] hover:text-[#161816]'
                       }`}
                     >
-                      Jupiter (JUP)
+                      Texted "MoonPump"
                     </button>
                     <button
                       type="button"
-                      onClick={() => setPreviewTokenKey('mpump')}
-                      className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer ${
-                        previewTokenKey === 'mpump'
-                          ? 'bg-white text-slate-900 shadow-xs font-semibold'
-                          : 'text-slate-600 hover:text-slate-900'
+                      onClick={() => setScenario('safe')}
+                      className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors cursor-pointer ${
+                        scenario === 'safe'
+                          ? 'bg-white text-[#161816] shadow-xs font-semibold'
+                          : 'text-[#575955] hover:text-[#161816]'
                       }`}
                     >
-                      MoonPump (MPUMP)
-                    </button>
-                  </div>
-
-                  <div className="inline-flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
-                    <button
-                      type="button"
-                      onClick={() => setPreviewGoal('preservation')}
-                      className={`px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer ${
-                        previewGoal === 'preservation'
-                          ? 'bg-white text-slate-900 shadow-xs font-semibold'
-                          : 'text-slate-600 hover:text-slate-900'
-                      }`}
-                    >
-                      Preservation
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setPreviewGoal('balanced')}
-                      className={`px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer ${
-                        previewGoal === 'balanced'
-                          ? 'bg-white text-slate-900 shadow-xs font-semibold'
-                          : 'text-slate-600 hover:text-slate-900'
-                      }`}
-                    >
-                      Balanced
+                      Buying "Jupiter"
                     </button>
                   </div>
                 </div>
 
-                <div className="mt-5 flex items-start justify-between gap-4">
-                  <div>
-                    <div
-                      className={`inline-flex items-center gap-1.5 text-xs font-semibold ${
-                        isSafe ? 'text-[#15803d]' : 'text-[#b91c1c]'
-                      }`}
-                    >
-                      {isSafe ? (
-                        <ShieldCheck className="w-4 h-4" aria-hidden="true" />
+                {/* Before vs After translation */}
+                <div className="mt-5 grid grid-cols-1 gap-4">
+                  <div className="bg-[#f7f7f4] border border-[#e5e4de] rounded-xl p-4">
+                    <div className="text-xs font-semibold text-[#666863] mb-1.5">
+                      What normal crypto sites show you
+                    </div>
+                    <p className="text-xs font-mono text-[#454743] leading-relaxed">
+                      {scenario === 'scam'
+                        ? 'Mint Auth: Active · Freeze Auth: Active · LP Reserve: $3,200 · Age: 6h · Top10: 71.4% · 24h B/S: 0.41'
+                        : 'Mint Auth: Null · Freeze Auth: Null · LP Reserve: $18.4M · Age: 14,200h · Top10: 22.5% · 24h B/S: 1.08'}
+                    </p>
+                  </div>
+
+                  <div
+                    className={`rounded-xl p-4 border ${
+                      scenario === 'scam'
+                        ? 'bg-[#fef2f2] border-[#fecaca] text-[#7f1d1d]'
+                        : 'bg-[#f0fdf4] border-[#bbf7d0] text-[#14532d]'
+                    }`}
+                  >
+                    <div className="flex items-center gap-1.5 text-xs font-bold mb-1.5">
+                      {scenario === 'scam' ? (
+                        <>
+                          <ShieldAlert className="w-4 h-4 shrink-0" aria-hidden="true" />
+                          <span>What Sonar tells you: Don't touch this</span>
+                        </>
                       ) : (
-                        <ShieldAlert className="w-4 h-4" aria-hidden="true" />
+                        <>
+                          <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
+                          <span>What Sonar tells you: Good to go</span>
+                        </>
                       )}
-                      <span>{isSafe ? 'Looks okay' : 'High risk'}</span>
                     </div>
-                    <h2 className="text-xl font-bold text-slate-900 mt-1">
-                      {token.name} ({token.symbol})
-                    </h2>
+                    <p className="text-sm leading-relaxed">
+                      {scenario === 'scam'
+                        ? '“The creator can print unlimited coins, lock your wallet from selling, and owns 71% of supply with 10 wallets. If you put $50 in, you likely cannot cash back out.”'
+                        : '“Nobody can print surprise coins or freeze your wallet, and there is $18.4M waiting in the pool so your $50 swap is easy to sell back into dollars anytime.”'}
+                    </p>
                   </div>
-                  <div className="text-right">
-                    <div className="text-xs text-slate-500">Pool depth</div>
-                    <div className="text-base font-semibold font-mono tabular-nums text-slate-900">
-                      {formatUsd(token.topPoolLiquidityUsd, { compact: true })}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="mt-4 grid grid-cols-3 gap-3 py-3 px-3.5 bg-slate-50 border border-slate-200/70 rounded-lg text-xs">
-                  <div>
-                    <div className="text-slate-500">Authorities</div>
-                    <div className="font-semibold text-slate-900 mt-0.5">
-                      {token.mintAuthorityRevoked ? 'Revoked' : 'Active'}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-slate-500">Pool age</div>
-                    <div className="font-semibold text-slate-900 mt-0.5">
-                      {formatAge(token.topPoolAgeHours)}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-slate-500">Top 10 share</div>
-                    <div className="font-semibold font-mono tabular-nums text-slate-900 mt-0.5">
-                      {token.top10HolderSharePct?.toFixed(1)}%
-                    </div>
-                  </div>
-                </div>
-
-                <div className="mt-4 space-y-2">
-                  {token.reasons.slice(0, 2).map((r, i) => (
-                    <div
-                      key={i}
-                      className={`px-3 py-2 rounded-lg text-xs leading-relaxed ${
-                        r.level === 'green'
-                          ? 'bg-[#f0fdf4] text-[#14532d] border border-[#bbf7d0]'
-                          : 'bg-[#fef2f2] text-[#7f1d1d] border border-[#fecaca]'
-                      }`}
-                    >
-                      {r.text}
-                    </div>
-                  ))}
                 </div>
               </div>
 
-              <div className="mt-5 pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
-                <div className="text-xs text-slate-600 flex items-center gap-1.5">
-                  <CheckCircle2
-                    className={`w-3.5 h-3.5 shrink-0 ${
-                      isSafe && meetsLiquidity ? 'text-[#15803d]' : 'text-[#b91c1c]'
-                    }`}
-                    aria-hidden="true"
-                  />
-                  <span>
-                    {isSafe && meetsLiquidity
-                      ? `Fits ${goalPreset.label} (max ${goalPreset.maxSingleAssetPct}% position)`
-                      : `Blocked under ${goalPreset.label} rules`}
-                  </span>
-                </div>
+              <div className="mt-5 pt-4 border-t border-[#efeee8] flex items-center justify-between gap-3">
+                <span className="text-xs text-[#666863]">
+                  Inspecting {token.name} ({token.symbol})
+                </span>
                 <button
                   type="button"
-                  onClick={() =>
-                    onNavigate('check', { tokenAddress: token.address, goal: previewGoal })
-                  }
-                  className="text-xs font-semibold text-[#0f5132] hover:text-[#0a3622] inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+                  onClick={() => onNavigate('check', { tokenAddress: token.address })}
+                  className="text-xs font-semibold text-[#1d4ed8] hover:text-[#1e40af] inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  <span>Inspect full check</span>
+                  <span>Try this full check</span>
                   <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
               </div>
@@ -227,178 +164,94 @@ export function Landing({ onNavigate }: Props) {
         </div>
       </section>
 
-      {/* 2. Capabilities Bento Grid */}
-      <section className="bg-white border-y border-slate-200 py-20">
-        <div className="max-w-[1200px] mx-auto px-6">
+      {/* 2. Three Everyday Moments (Editorial Narrative, Zero SaaS Clutter) */}
+      <section className="bg-white border-y border-[#e5e4de] py-20">
+        <div className="max-w-[1160px] mx-auto px-6">
           <div className="max-w-2xl mb-12">
-            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 mb-3">
-              Four steps from raw onchain noise to a calm decision
+            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#161816] mb-3">
+              Built for your first $100 on Solana, not Wall Street traders
             </h2>
-            <p className="text-slate-600 text-base leading-relaxed">
-              Most Solana tools give beginners four separate tabs of charts and holder tables.
-              Sonar connects CoinGecko onchain signals directly to your portfolio rules.
+            <p className="text-[#575955] text-base leading-relaxed">
+              You shouldn’t need a finance degree to avoid scams or know where your money went.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="md:col-span-2 bg-[#f8fafc] border border-slate-200 rounded-xl p-7">
-              <div className="text-xs font-semibold text-[#0f5132] mb-2">
-                01. Pre-swap safety engine
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+            <div className="border-t-2 border-[#161816] pt-5">
+              <div className="text-xs font-semibold text-[#1d4ed8] mb-2">
+                01. Before you spend $50
               </div>
-              <h3 className="text-lg font-bold text-slate-900 mb-2">
-                Mint, freeze, liquidity depth, and holder concentration in one verdict
+              <h3 className="text-lg font-bold text-[#161816] mb-2">
+                A plain-English scam detector
               </h3>
-              <p className="text-sm text-slate-600 leading-relaxed max-w-2xl">
-                Paste any Solana token or tokenized RWA address. Sonar queries CoinGecko’s onchain
-                token, pool, top-holder, and trade endpoints, flags hidden supply or freeze risks,
-                and calculates expected swap impact against pool depth.
+              <p className="text-sm text-[#575955] leading-relaxed">
+                Paste any coin address. Sonar checks whether the creator can trap your money, how
+                much real cash is in the pool, and puts up a protective speed-bump if it looks
+                fishy.
               </p>
             </div>
 
-            <div className="bg-[#f8fafc] border border-slate-200 rounded-xl p-7">
-              <div className="text-xs font-semibold text-[#0f5132] mb-2">
-                02. Goal-aware wallet advisor
+            <div className="border-t-2 border-[#161816] pt-5">
+              <div className="text-xs font-semibold text-[#1d4ed8] mb-2">
+                02. Inside your wallet
               </div>
-              <h3 className="text-lg font-bold text-slate-900 mb-2">
-                Advice anchored to your risk rules
+              <h3 className="text-lg font-bold text-[#161816] mb-2">
+                Three simple money buckets
               </h3>
-              <p className="text-sm text-slate-600 leading-relaxed">
-                Choose Capital Preservation, Balanced Growth, or Active Alpha. Sonar flags
-                over-concentrated positions and tells you why your wallet moved.
+              <p className="text-sm text-[#575955] leading-relaxed">
+                Instead of confusing percentages, Sonar sorts your wallet into Digital Dollars
+                (steady cash), Mainstream Solana, and Wildcards—plus tells you which coin to use for
+                a $50 purchase.
               </p>
             </div>
 
-            <div className="bg-[#f8fafc] border border-slate-200 rounded-xl p-7">
-              <div className="text-xs font-semibold text-[#0f5132] mb-2">
-                03. Plain-English weekly digest
+            <div className="border-t-2 border-[#161816] pt-5">
+              <div className="text-xs font-semibold text-[#1d4ed8] mb-2">
+                03. Every Sunday morning
               </div>
-              <h3 className="text-lg font-bold text-slate-900 mb-2">
-                One Sunday note, zero spreadsheets
+              <h3 className="text-lg font-bold text-[#161816] mb-2">
+                A 30-second weekly note
               </h3>
-              <p className="text-sm text-slate-600 leading-relaxed">
-                See what your portfolio is worth today, what moved it most over the last 7 days, and
-                your realized versus unrealized gains.
-              </p>
-            </div>
-
-            <div className="md:col-span-2 bg-[#f8fafc] border border-slate-200 rounded-xl p-7">
-              <div className="text-xs font-semibold text-[#0f5132] mb-2">
-                04. Approval-gated execution & memory
-              </div>
-              <h3 className="text-lg font-bold text-slate-900 mb-2">
-                Explicit sign-off before any trade, with persistent decision history
-              </h3>
-              <p className="text-sm text-slate-600 leading-relaxed max-w-2xl">
-                Sonar never initiates transactions behind your back. Every swap check or rebalance
-                proposal requires your explicit review and confirmation, building an auditable log
-                of past financial decisions across sessions.
+              <p className="text-sm text-[#575955] leading-relaxed">
+                One short paragraph telling you what changed, why it moved, and remembering every
+                coin you decided to buy or skip—without a single spreadsheet.
               </p>
             </div>
           </div>
         </div>
       </section>
 
-      {/* 3. Solana RFS & CoinGecko Track Alignment */}
-      <section className="max-w-[1200px] mx-auto px-6 py-20">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
-          <div className="lg:col-span-4">
-            <h2 className="text-2xl font-bold tracking-tight text-slate-900 mb-3">
-              Built for Solana’s wallet advisor thesis
-            </h2>
-            <p className="text-sm text-slate-600 leading-relaxed mb-6">
-              Designed directly around Solana’s Request for Startups (“An AI financial advisor in
-              your wallet”) and the CoinGecko Long Tail Consumer Apps track.
-            </p>
-            <button
-              type="button"
-              onClick={() => onNavigate('advisor')}
-              className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#0f5132] hover:bg-[#0a3622] rounded-lg transition-colors cursor-pointer"
-            >
-              <span>Try the Wallet Advisor</span>
-              <ArrowRight className="w-4 h-4" aria-hidden="true" />
-            </button>
-          </div>
-
-          <div className="lg:col-span-8 bg-white border border-slate-200 rounded-xl overflow-hidden">
-            <table className="w-full text-left border-collapse text-sm">
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-500">
-                  <th className="py-3 px-5">Requirement</th>
-                  <th className="py-3 px-5">How Sonar satisfies it</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                <tr>
-                  <td className="py-3.5 px-5 font-medium text-slate-900">
-                    Persistent context & memory
-                  </td>
-                  <td className="py-3.5 px-5 text-slate-600">
-                    Remembers your financial goal rules, wallet holdings, and every approved or
-                    skipped swap decision across sessions.
-                  </td>
-                </tr>
-                <tr>
-                  <td className="py-3.5 px-5 font-medium text-slate-900">
-                    Goal-based portfolio management
-                  </td>
-                  <td className="py-3.5 px-5 text-slate-600">
-                    Evaluates liquidity floors, holder caps, and position weights dynamically
-                    against your Preservation, Balanced, or Alpha profile.
-                  </td>
-                </tr>
-                <tr>
-                  <td className="py-3.5 px-5 font-medium text-slate-900">
-                    Proactive monitoring & Q&A
-                  </td>
-                  <td className="py-3.5 px-5 text-slate-600">
-                    Surfaces concentration alerts and answers natural-language portfolio questions
-                    using live CoinGecko PnL and trade data.
-                  </td>
-                </tr>
-                <tr>
-                  <td className="py-3.5 px-5 font-medium text-slate-900">
-                    Long-tail CoinGecko + Solana integration
-                  </td>
-                  <td className="py-3.5 px-5 text-slate-600">
-                    Server-side CoinGecko proxy covering SPL tokens & RWAs, plus Phantom/Solflare
-                    wallet connect, RPC SOL balance, and read-only ownership proof.
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      {/* 4. Quiet Footer */}
-      <footer className="border-t border-slate-200 bg-white">
-        <div className="max-w-[1200px] mx-auto px-6 py-8 flex flex-wrap items-center justify-between gap-4 text-xs text-slate-500">
+      {/* 3. Quiet Footer */}
+      <footer className="bg-[#f7f7f4]">
+        <div className="max-w-[1160px] mx-auto px-6 py-8 flex flex-wrap items-center justify-between gap-4 text-xs text-[#666863]">
           <div className="flex items-center gap-3">
-            <span className="font-bold text-slate-900 text-sm">Sonar</span>
+            <span className="font-[var(--font-display)] font-bold text-[#161816] text-base">
+              Sonar
+            </span>
             <span aria-hidden="true">·</span>
-            <span>Plain-English Solana Financial Advisor</span>
+            <span>Plain-English Money Friend for Solana</span>
           </div>
           <div className="flex flex-wrap items-center gap-5">
             <button
               type="button"
               onClick={() => onNavigate('check')}
-              className="hover:text-slate-900 cursor-pointer"
+              className="hover:text-[#161816] cursor-pointer"
             >
-              Token Check
+              Scam Check
             </button>
             <button
               type="button"
               onClick={() => onNavigate('advisor')}
-              className="hover:text-slate-900 cursor-pointer"
+              className="hover:text-[#161816] cursor-pointer"
             >
-              Wallet Advisor
+              My Money
             </button>
             <button
               type="button"
               onClick={() => onNavigate('digest')}
-              className="hover:text-slate-900 cursor-pointer"
+              className="hover:text-[#161816] cursor-pointer"
             >
-              Weekly Digest
+              Weekly Note
             </button>
             <span>
               Data by{' '}
@@ -406,7 +259,7 @@ export function Landing({ onNavigate }: Props) {
                 href="https://www.coingecko.com/en/api"
                 target="_blank"
                 rel="noreferrer"
-                className="text-slate-700 underline underline-offset-2 hover:text-slate-900"
+                className="text-[#161816] underline underline-offset-2 hover:text-[#1d4ed8]"
               >
                 CoinGecko API
               </a>

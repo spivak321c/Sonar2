@@ -1,79 +1,77 @@
-// Sonar — goal-aware wallet financial advisor engine.
-//
-// Satisfies the four pillars of Solana's "AI financial advisor in your wallet"
-// Request for Startups:
-//   1. Persistent financial context (profile + past decision log in localStorage)
-//   2. Goal-based portfolio management (preservation, balanced, alpha rules)
-//   3. Proactive monitoring & plain-English answers grounded in wallet holdings
-//   4. Approval-gated action evaluation before any swap or rebalance is logged
+// Sonar — everyday Solana money-friend engine.
+// Organizes wallets into plain Money Buckets (Digital Cash, Core Crypto, Wildcards),
+// checks new coins against personal comfort levels with protective speed bumps,
+// and answers beginner questions in plain English.
 
 import { Connection, PublicKey, LAMPORTS_PER_SOL } from '@solana/web3.js';
 import type {
-  AdvisorAlert,
+  AdvisorNudge,
+  ComfortLevel,
   DecisionEntry,
-  FinancialGoal,
-  FinancialProfile,
+  MoneyBucket,
   PersonalFitEvaluation,
   TokenCheckResult,
+  UserComfortProfile,
   WalletDigestResult,
 } from './types';
+import { classifyBucket } from './digest';
 import { formatAge, formatPct, formatUsd } from './format';
 
-const PROFILE_STORAGE_KEY = 'sonar_financial_profile_v1';
-const DECISIONS_STORAGE_KEY = 'sonar_decision_log_v1';
+const PROFILE_STORAGE_KEY = 'sonar_comfort_profile_v2';
+const DECISIONS_STORAGE_KEY = 'sonar_decision_log_v2';
 
-export const GOAL_PRESETS: Record<
-  FinancialGoal,
-  FinancialProfile & { label: string; summary: string }
+export const COMFORT_PRESETS: Record<
+  ComfortLevel,
+  UserComfortProfile & { label: string; tagline: string }
 > = {
-  preservation: {
-    goal: 'preservation',
-    label: 'Capital Preservation',
-    summary: 'Deep pools ($250K+), 30d+ track record, strict 20% single-asset cap, zero active mint/freeze.',
+  safe: {
+    level: 'safe',
+    label: 'Play it safe',
+    tagline: 'Warn me about any coin under $250K in the pool, new launches, or creator switches.',
     minLiquidityUsd: 250_000,
     minPoolAgeHours: 24 * 30,
-    maxSingleAssetPct: 20,
-    maxTop10HolderPct: 35,
-    requireRevokedAuthorities: true,
+    maxSingleCoinPct: 25,
+    maxWildcardPct: 10,
+    allowCreatorControls: false,
   },
-  balanced: {
-    goal: 'balanced',
-    label: 'Balanced Growth',
-    summary: 'Established pools ($100K+), 7d+ age, 30% max single-asset weight, moderate concentration.',
+  steady: {
+    level: 'steady',
+    label: 'Steady & curious',
+    tagline: 'Keep most money in digital dollars & main coins; cap risky coins at 20%.',
     minLiquidityUsd: 100_000,
     minPoolAgeHours: 24 * 7,
-    maxSingleAssetPct: 30,
-    maxTop10HolderPct: 45,
-    requireRevokedAuthorities: true,
+    maxSingleCoinPct: 35,
+    maxWildcardPct: 20,
+    allowCreatorControls: false,
   },
-  alpha: {
-    goal: 'alpha',
-    label: 'Active Alpha',
-    summary: 'Smaller pools ($25K+), 24h+ age, up to 45% single-asset conviction, higher volatility tolerance.',
+  explore: {
+    level: 'explore',
+    label: 'Here to experiment',
+    tagline: 'Only flag extreme rug-pull traps; okay putting up to 45% in fast-moving coins.',
     minLiquidityUsd: 25_000,
     minPoolAgeHours: 24,
-    maxSingleAssetPct: 45,
-    maxTop10HolderPct: 55,
-    requireRevokedAuthorities: false,
+    maxSingleCoinPct: 45,
+    maxWildcardPct: 45,
+    allowCreatorControls: true,
   },
 };
 
-export function loadFinancialProfile(): FinancialProfile {
+export function loadComfortProfile(): UserComfortProfile {
   try {
     const raw = localStorage.getItem(PROFILE_STORAGE_KEY);
     if (raw) {
-      const parsed = JSON.parse(raw) as FinancialProfile;
-      if (parsed && parsed.goal && GOAL_PRESETS[parsed.goal]) {
-        return { ...GOAL_PRESETS[parsed.goal], ...parsed };
+      const parsed = JSON.parse(raw) as UserComfortProfile;
+      if (parsed && parsed.level && COMFORT_PRESETS[parsed.level]) {
+        return { ...COMFORT_PRESETS[parsed.level], ...parsed };
       }
     }
   } catch {
     // ignore storage errors
   }
-  return GOAL_PRESETS.balanced;
+  return COMFORT_PRESETS.steady;
 }
 
-export function saveFinancialProfile(profile: FinancialProfile): void {
+export function saveComfortProfile(profile: UserComfortProfile): void {
   try {
     localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profile));
   } catch {
@@ -94,7 +92,9 @@ export function loadDecisionLog(): DecisionEntry[] {
   return [];
 }
 
-export function appendDecisionEntry(entry: Omit<DecisionEntry, 'id' | 'timestamp'>): DecisionEntry[] {
+export function appendDecisionEntry(
+  entry: Omit<DecisionEntry, 'id' | 'timestamp'>
+): DecisionEntry[] {
   const next: DecisionEntry = {
     ...entry,
     id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -118,77 +118,88 @@ export function clearDecisionLog(): DecisionEntry[] {
   return [];
 }
 
+export function summarizeBuckets(digest: WalletDigestResult) {
+  const totals: Record<MoneyBucket, number> = { cash: 0, core: 0, wildcard: 0 };
+  for (const h of digest.holdings) {
+    const bucket = h.bucket ?? classifyBucket(h.symbol);
+    totals[bucket] += h.valueUsd;
+  }
+  const total = Math.max(digest.totalValueUsd, totals.cash + totals.core + totals.wildcard);
+  return {
+    cashUsd: totals.cash,
+    coreUsd: totals.core,
+    wildcardUsd: totals.wildcard,
+    cashPct: total > 0 ? (totals.cash / total) * 100 : 0,
+    corePct: total > 0 ? (totals.core / total) * 100 : 0,
+    wildcardPct: total > 0 ? (totals.wildcard / total) * 100 : 0,
+  };
+}
+
+export function recommendWhatToSpend(digest: WalletDigestResult, amountUsd = 50): string {
+  if (digest.totalValueUsd <= 0) {
+    return 'Load a wallet first and Sonar will pick the smartest coin to spend from.';
+  }
+  const buckets = summarizeBuckets(digest);
+  const cashHolding = digest.holdings.find(
+    (h) => (h.bucket ?? classifyBucket(h.symbol)) === 'cash' && h.valueUsd >= amountUsd
+  );
+  if (cashHolding) {
+    return `Use your ${cashHolding.name} (${formatUsd(cashHolding.valueUsd)} available). Each coin stays around $1, so spending ${formatUsd(amountUsd)} won't force you to sell crypto at a bad moment.`;
+  }
+  if (buckets.wildcardUsd >= amountUsd) {
+    const wild = digest.holdings.find((h) => (h.bucket ?? classifyBucket(h.symbol)) === 'wildcard');
+    if (wild) {
+      return `You don't have enough digital dollars—cashing out ${formatUsd(amountUsd)} of ${wild.name} helps lock in money from your riskiest bucket.`;
+    }
+  }
+  const core = digest.holdings[0];
+  return `You can spend ${formatUsd(amountUsd)} from ${core?.name ?? 'SOL'}—keep at least $5 of SOL left over so network pennies stay covered.`;
+}
+
 export function evaluatePersonalFit(
   token: TokenCheckResult,
-  profile: FinancialProfile,
-  plannedSwapUsd: number,
+  profile: UserComfortProfile,
+  plannedBuyUsd: number,
   wallet: WalletDigestResult | null
 ): PersonalFitEvaluation {
   const checks: PersonalFitEvaluation['checks'] = [];
 
-  // 1. Liquidity floor
   if (token.topPoolLiquidityUsd !== null) {
     const passed = token.topPoolLiquidityUsd >= profile.minLiquidityUsd;
     checks.push({
-      label: 'Pool liquidity floor',
+      question: 'Enough cash in the pool to sell later?',
       passed,
-      detail: passed
-        ? `${formatUsd(token.topPoolLiquidityUsd, { compact: true })} clears your ${formatUsd(profile.minLiquidityUsd, { compact: true })} minimum.`
-        : `${formatUsd(token.topPoolLiquidityUsd, { compact: true })} is below your ${formatUsd(profile.minLiquidityUsd, { compact: true })} minimum.`,
-    });
-  } else {
-    checks.push({
-      label: 'Pool liquidity floor',
-      passed: false,
-      detail: 'Pool liquidity could not be verified.',
+      plainAnswer: passed
+        ? `Yes (${formatUsd(token.topPoolLiquidityUsd, { compact: true })} available — your ${formatUsd(plannedBuyUsd)} buy won't get stuck).`
+        : `No (only ${formatUsd(token.topPoolLiquidityUsd, { compact: true })} in the pool — too thin for your comfort level).`,
     });
   }
 
-  // 2. Pool track record
   if (token.topPoolAgeHours !== null) {
     const passed = token.topPoolAgeHours >= profile.minPoolAgeHours;
     checks.push({
-      label: 'Pool track record',
+      question: 'Has it survived long enough to trust?',
       passed,
-      detail: passed
-        ? `${formatAge(token.topPoolAgeHours)} meets your ${formatAge(profile.minPoolAgeHours)} minimum.`
-        : `${formatAge(token.topPoolAgeHours)} is younger than your ${formatAge(profile.minPoolAgeHours)} rule.`,
+      plainAnswer: passed
+        ? `Yes, it's ${formatAge(token.topPoolAgeHours)}.`
+        : `No, it's only ${formatAge(token.topPoolAgeHours)} — brand-new pools carry high scam odds.`,
     });
   }
 
-  // 3. Token authority rule
-  const authIssue =
+  const creatorCanInterfere =
     token.mintAuthorityRevoked === false || token.freezeAuthorityRevoked === false;
   if (token.mintAuthorityRevoked !== null || token.freezeAuthorityRevoked !== null) {
-    const passed = !authIssue || !profile.requireRevokedAuthorities;
+    const passed = !creatorCanInterfere || profile.allowCreatorControls;
     checks.push({
-      label: 'Mint & freeze controls',
+      question: 'Free of creator print/freeze switches?',
       passed,
-      detail: !authIssue
-        ? 'Both mint and freeze authorities are revoked.'
-        : profile.requireRevokedAuthorities
-          ? 'Active mint/freeze authority conflicts with your goal rules.'
-          : 'Active authorities present — allowed only as high-risk alpha exposure.',
+      plainAnswer: !creatorCanInterfere
+        ? 'Yes — nobody can print surprise coins or freeze your wallet.'
+        : profile.allowCreatorControls
+          ? 'Creator still holds admin switches — treat any buy here strictly as an experiment.'
+          : 'No — the creator can print or freeze coins, which breaks your comfort rules.',
     });
   }
-
-  // 4. Top-10 holder share
-  if (token.top10HolderSharePct !== null) {
-    const passed = token.top10HolderSharePct <= profile.maxTop10HolderPct;
-    checks.push({
-      label: 'Holder concentration',
-      passed,
-      detail: passed
-        ? `Top 10 hold ${token.top10HolderSharePct.toFixed(1)}%, within your ${profile.maxTop10HolderPct}% cap.`
-        : `Top 10 hold ${token.top10HolderSharePct.toFixed(1)}%, above your ${profile.maxTop10HolderPct}% cap.`,
-    });
-  }
-
-  // 5. Slippage & portfolio concentration simulation
-  const estimatedSlippagePct =
-    token.topPoolLiquidityUsd && token.topPoolLiquidityUsd > 0
-      ? Math.min(99, (plannedSwapUsd / token.topPoolLiquidityUsd) * 200)
-      : null;
 
   let projectedWeightPct: number | null = null;
   if (wallet && wallet.totalValueUsd > 0) {
@@ -197,202 +208,180 @@ export function evaluatePersonalFit(
     );
     const existingValue = existing ? existing.valueUsd : 0;
     projectedWeightPct =
-      ((existingValue + plannedSwapUsd) / (wallet.totalValueUsd + plannedSwapUsd)) * 100;
+      ((existingValue + plannedBuyUsd) / (wallet.totalValueUsd + plannedBuyUsd)) * 100;
 
-    const withinCap = projectedWeightPct <= profile.maxSingleAssetPct;
+    const withinCap = projectedWeightPct <= profile.maxSingleCoinPct;
     checks.push({
-      label: 'Portfolio position cap',
+      question: 'Keeps your wallet balanced?',
       passed: withinCap,
-      detail: withinCap
-        ? `A ${formatUsd(plannedSwapUsd)} swap brings ${token.symbol} to ${projectedWeightPct.toFixed(1)}% of your wallet (cap ${profile.maxSingleAssetPct}%).`
-        : `A ${formatUsd(plannedSwapUsd)} swap pushes ${token.symbol} to ${projectedWeightPct.toFixed(1)}%, exceeding your ${profile.maxSingleAssetPct}% cap.`,
+      plainAnswer: withinCap
+        ? `Yes — ${token.symbol} would be ${projectedWeightPct.toFixed(1)}% of your money (under your ${profile.maxSingleCoinPct}% limit).`
+        : `Careful — ${token.symbol} would become ${projectedWeightPct.toFixed(1)}% of your wallet, over your ${profile.maxSingleCoinPct}% comfort limit.`,
     });
   }
 
+  const estimatedCoinsReceived =
+    token.priceUsd && token.priceUsd > 0 ? plannedBuyUsd / token.priceUsd : null;
+
+  const slippagePct =
+    token.topPoolLiquidityUsd && token.topPoolLiquidityUsd > 0
+      ? (plannedBuyUsd / token.topPoolLiquidityUsd) * 200
+      : null;
+
+  const cashOutRiskNote =
+    slippagePct === null
+      ? 'We could not estimate how easily this swaps back into dollars.'
+      : slippagePct > 2
+        ? `Watch out: swapping ${formatUsd(plannedBuyUsd)} here could move the price by ~${slippagePct.toFixed(1)}% when you try to cash out.`
+        : `Easy exit: swapping ${formatUsd(plannedBuyUsd)} barely moves the price (<0.1% impact).`;
+
   const failedCount = checks.filter((c) => !c.passed).length;
-  const presetLabel = GOAL_PRESETS[profile.goal].label;
+  const presetLabel = COMFORT_PRESETS[profile.level].label;
 
   if (token.verdict === 'red' || failedCount >= 2) {
     return {
       status: 'mismatch',
-      headline: `Not aligned with your ${presetLabel} goal — ${failedCount} rule${failedCount === 1 ? '' : 's'} failed.`,
-      estimatedSlippagePct,
+      headline: `Skip this one — it fails ${failedCount} of your "${presetLabel}" safety checks.`,
+      estimatedCoinsReceived,
+      cashOutRiskNote,
       projectedWeightPct,
+      needsSpeedBump: true,
       checks,
-      recommendedAction: `Skip ${token.symbol} swap`,
     };
   }
 
   if (token.verdict === 'yellow' || failedCount === 1) {
     return {
       status: 'caution',
-      headline: `Borderline fit for ${presetLabel} — review the flagged item before approving.`,
-      estimatedSlippagePct,
+      headline: `Double-check before buying — one rule doesn't quite match "${presetLabel}".`,
+      estimatedCoinsReceived,
+      cashOutRiskNote,
       projectedWeightPct,
+      needsSpeedBump: true,
       checks,
-      recommendedAction: `Approve ${formatUsd(plannedSwapUsd)} ${token.symbol} swap with caution`,
     };
   }
 
   return {
     status: 'aligned',
-    headline: `Aligned with your ${presetLabel} goal — all safety and sizing checks passed.`,
-    estimatedSlippagePct,
+    headline: `Fits your "${presetLabel}" comfort level — all safety checks look good.`,
+    estimatedCoinsReceived,
+    cashOutRiskNote,
     projectedWeightPct,
+    needsSpeedBump: false,
     checks,
-    recommendedAction: `Approve ${formatUsd(plannedSwapUsd)} ${token.symbol} swap plan`,
   };
 }
 
-export function buildProactiveAlerts(
+export function buildWalletNudges(
   digest: WalletDigestResult,
-  profile: FinancialProfile,
+  profile: UserComfortProfile,
   decisions: DecisionEntry[]
-): AdvisorAlert[] {
-  const alerts: AdvisorAlert[] = [];
+): AdvisorNudge[] {
+  const nudges: AdvisorNudge[] = [];
+  if (digest.totalValueUsd <= 0) return nudges;
 
-  if (digest.totalValueUsd <= 0) {
-    return alerts;
+  const buckets = summarizeBuckets(digest);
+
+  // 1. Too much in Wildcard / Meme coins
+  if (buckets.wildcardPct > profile.maxWildcardPct) {
+    const excessUsd =
+      buckets.wildcardUsd - (digest.totalValueUsd * profile.maxWildcardPct) / 100;
+    const biggestWildcard = digest.holdings.find(
+      (h) => (h.bucket ?? classifyBucket(h.symbol)) === 'wildcard'
+    );
+    nudges.push({
+      id: 'wildcard-heavy',
+      level: buckets.wildcardPct > 40 ? 'red' : 'yellow',
+      title: `${buckets.wildcardPct.toFixed(0)}% of your money is in high-swing coins`,
+      detail: `Your "${COMFORT_PRESETS[profile.level].label}" setting aims to keep wildcard coins under ${profile.maxWildcardPct}%. Moving ~${formatUsd(Math.max(0, excessUsd))} out of ${biggestWildcard?.name ?? 'meme coins'} into Digital Dollars (USDC) makes your wallet much calmer.`,
+      action: biggestWildcard
+        ? {
+            label: `Log plan to move ~${formatUsd(Math.max(0, excessUsd))} to Digital Dollars`,
+            summary: `Planned to move ~${formatUsd(Math.max(0, excessUsd))} from ${biggestWildcard.symbol} into USDC to stay calm.`,
+            subject: biggestWildcard.symbol,
+          }
+        : undefined,
+    });
   }
 
-  // 1. Single-asset concentration alert against goal cap
-  for (const h of digest.holdings) {
-    const weightPct = (h.valueUsd / digest.totalValueUsd) * 100;
-    if (h.category === 'Stablecoin' || h.symbol === 'USDC' || h.symbol === 'USDT') continue;
-
-    if (weightPct > profile.maxSingleAssetPct) {
-      const excessUsd = h.valueUsd - (digest.totalValueUsd * profile.maxSingleAssetPct) / 100;
-      alerts.push({
-        id: `cap-${h.symbol}`,
-        level: weightPct > profile.maxSingleAssetPct + 15 ? 'red' : 'yellow',
-        title: `${h.symbol} exceeds your ${profile.maxSingleAssetPct}% position cap`,
-        detail: `${h.name} (${h.symbol}) currently represents ${weightPct.toFixed(1)}% (${formatUsd(h.valueUsd)}) of your wallet. Trimming ~${formatUsd(Math.max(0, excessUsd))} into USDC or SOL restores your ${GOAL_PRESETS[profile.goal].label} target.`,
-        suggestedAction: {
-          label: `Approve rebalance plan for ${h.symbol}`,
-          summary: `Rebalance ~${formatUsd(Math.max(0, excessUsd))} of ${h.symbol} back within ${profile.maxSingleAssetPct}% target cap.`,
-          subject: h.symbol,
-        },
-      });
-    }
-  }
-
-  // 2. Stablecoin liquidity buffer check
-  const stableUsd = digest.holdings
-    .filter((h) => h.category === 'Stablecoin' || h.symbol === 'USDC' || h.symbol === 'USDY')
-    .reduce((sum, h) => sum + h.valueUsd, 0);
-  const stablePct = (stableUsd / digest.totalValueUsd) * 100;
-
-  if (profile.goal === 'preservation' && stablePct < 25) {
-    alerts.push({
-      id: 'buffer-low',
+  // 2. Digital Cash safety cushion
+  if (buckets.cashPct < 15) {
+    nudges.push({
+      id: 'cash-cushion-low',
       level: 'yellow',
-      title: `Cash buffer is ${stablePct.toFixed(1)}% (below 25% preservation target)`,
-      detail: `You hold ${formatUsd(stableUsd)} in stable or treasury assets out of ${formatUsd(digest.totalValueUsd)}. Keeping at least 25% liquid cushions Solana volatility.`,
+      title: `Only ${buckets.cashPct.toFixed(0)}% is parked in steady Digital Dollars`,
+      detail:
+        'Digital dollars (USDC or USDY) always stay near $1. Keeping at least 15–25% there gives you worry-free spending money even if crypto dips.',
     });
-  } else if (stablePct >= 25) {
-    alerts.push({
-      id: 'buffer-ok',
+  } else {
+    nudges.push({
+      id: 'cash-cushion-good',
       level: 'green',
-      title: `Healthy ${stablePct.toFixed(1)}% liquid reserve`,
-      detail: `${formatUsd(stableUsd)} in stable/yield assets keeps you ready for dips without forced selling.`,
+      title: `${formatUsd(buckets.cashUsd)} safely parked in Digital Dollars`,
+      detail: `${buckets.cashPct.toFixed(0)}% of your wallet does not swing with crypto markets—you can spend or sit tight without stress.`,
     });
   }
 
-  // 3. Realized vs unrealized profit note
-  if (digest.unrealizedPnlUsd > digest.totalValueUsd * 0.15) {
-    alerts.push({
-      id: 'unrealized-gains',
-      level: 'green',
-      title: `${formatUsd(digest.unrealizedPnlUsd)} in unrealized gains`,
-      detail: `Unrealized profit makes up ${((digest.unrealizedPnlUsd / digest.totalValueUsd) * 100).toFixed(1)}% of your wallet. Consider setting mental take-profit tiers before volatility spikes.`,
-    });
-  }
-
-  // 4. Context from recent decisions
+  // 3. Past memory reminder
   if (decisions.length > 0) {
-    const latest = decisions[0];
-    alerts.push({
-      id: 'memory-latest',
+    nudges.push({
+      id: 'recent-memory',
       level: 'green',
-      title: `Recent memory: ${latest.subject}`,
-      detail: `Last recorded decision: "${latest.summary}" (${new Date(latest.timestamp).toLocaleDateString()}).`,
+      title: `Last decision remembered: ${decisions[0].subject}`,
+      detail: `${decisions[0].summary} (${new Date(decisions[0].timestamp).toLocaleDateString()}).`,
     });
   }
 
-  return alerts;
+  return nudges;
 }
 
-export function answerWalletQuestion(
+export function answerBeginnerQuestion(
   rawQuestion: string,
   digest: WalletDigestResult,
-  profile: FinancialProfile,
+  profile: UserComfortProfile,
   decisions: DecisionEntry[]
 ): string {
   const q = rawQuestion.toLowerCase();
-  const preset = GOAL_PRESETS[profile.goal];
 
   if (digest.totalValueUsd <= 0) {
-    return (
-      "I don't see active holdings on that address yet. Load one of the sample wallets or connect a live wallet with CoinGecko API data so I can inspect your exact balances and trades."
-    );
+    return 'Pick one of the sample wallets above (or connect Phantom/Solflare) so I can look at real coins and answer in plain English.';
   }
 
-  // Question: Why did wallet move / what happened this week?
+  const buckets = summarizeBuckets(digest);
+
+  if (q.includes('spend') || q.includes('coffee') || q.includes('pay') || q.includes('50')) {
+    return recommendWhatToSpend(digest, 50);
+  }
+
   if (q.includes('move') || q.includes('week') || q.includes('happen') || q.includes('why')) {
-    const dir = digest.valueChangeWeekUsd >= 0 ? 'gained' : 'dropped';
+    const dir = digest.valueChangeWeekUsd >= 0 ? 'went up' : 'dropped';
     const mover = digest.biggestMover;
-    const moverSentence = mover
-      ? ` The biggest driver over the last 24 hours was ${mover.name} (${mover.symbol}), which moved ${formatPct(mover.change24hPct, { signed: true })} and sits at ${formatUsd(mover.valueUsd)} (${((mover.valueUsd / digest.totalValueUsd) * 100).toFixed(1)}% of your wallet).`
+    const moverText = mover
+      ? ` The main reason was ${mover.name} (${mover.symbol}), which ${mover.change24hPct >= 0 ? 'climbed' : 'fell'} ${formatPct(Math.abs(mover.change24hPct))} in the last day.`
       : '';
-    return `Over the past 7 days your wallet ${dir} ${formatUsd(Math.abs(digest.valueChangeWeekUsd))} (${formatPct(digest.valueChangeWeekPct, { signed: true })}), bringing your total to ${formatUsd(digest.totalValueUsd)}.${moverSentence} You executed ${digest.tradeCountWeek} trade${digest.tradeCountWeek === 1 ? '' : 's'} this week.`;
+    return `This week your wallet ${dir} ${formatUsd(Math.abs(digest.valueChangeWeekUsd))} (${formatPct(digest.valueChangeWeekPct, { signed: true })}), putting your total at ${formatUsd(digest.totalValueUsd)}.${moverText}`;
   }
 
-  // Question: Over-concentrated / risk / rebalance?
-  if (q.includes('concentrat') || q.includes('risk') || q.includes('rebalance') || q.includes('cap')) {
-    const over = digest.holdings
-      .filter((h) => h.symbol !== 'USDC' && h.symbol !== 'USDY')
-      .map((h) => ({ ...h, weight: (h.valueUsd / digest.totalValueUsd) * 100 }))
-      .filter((h) => h.weight > profile.maxSingleAssetPct);
-
-    if (over.length === 0) {
-      const largest = [...digest.holdings].sort((a, b) => b.valueUsd - a.valueUsd)[0];
-      return `Under your ${preset.label} goal (max ${profile.maxSingleAssetPct}% per non-stable token), your allocation is balanced. Your largest position is ${largest.name} (${largest.symbol}) at ${((largest.valueUsd / digest.totalValueUsd) * 100).toFixed(1)}%.`;
+  if (q.includes('risk') || q.includes('safe') || q.includes('meme') || q.includes('wildcard')) {
+    if (buckets.wildcardPct === 0) {
+      return `Right now 0% of your money is in risky wildcard coins. You hold ${formatUsd(buckets.cashUsd)} (${buckets.cashPct.toFixed(0)}%) in steady Digital Dollars and ${formatUsd(buckets.coreUsd)} (${buckets.corePct.toFixed(0)}%) in mainstream Solana coins.`;
     }
-
-    const details = over
-      .map(
-        (h) =>
-          `${h.symbol} is at ${h.weight.toFixed(1)}% (${formatUsd(h.valueUsd)}), ${formatUsd(h.valueUsd - (digest.totalValueUsd * profile.maxSingleAssetPct) / 100)} above your ${profile.maxSingleAssetPct}% cap`
-      )
-      .join('; ');
-    return `Concentration warning for your ${preset.label} profile: ${details}. Trimming the excess into USDC or a yield asset like USDY would bring your portfolio back within target.`;
+    return `You currently have ${formatUsd(buckets.wildcardUsd)} (${buckets.wildcardPct.toFixed(0)}% of your wallet) in fast-moving wildcard coins. For "${COMFORT_PRESETS[profile.level].label}", we recommend keeping wildcards under ${profile.maxWildcardPct}%.`;
   }
 
-  // Question: How much can I safely swap / position size?
-  if (q.includes('swap') || q.includes('buy') || q.includes('afford') || q.includes('size')) {
-    const maxNewPositionUsd = (digest.totalValueUsd * profile.maxSingleAssetPct) / 100;
-    const stableUsd = digest.holdings
-      .filter((h) => h.symbol === 'USDC' || h.symbol === 'USDT')
-      .reduce((s, h) => s + h.valueUsd, 0);
-    return `For a ${preset.label} wallet worth ${formatUsd(digest.totalValueUsd)}, a single non-stable token shouldn't exceed ${profile.maxSingleAssetPct}% (${formatUsd(maxNewPositionUsd)}). You currently have ${formatUsd(stableUsd)} in liquid USDC ready to deploy without selling existing positions—run any target token through Pre-Swap Check first to verify its ${formatUsd(profile.minLiquidityUsd, { compact: true })} pool depth floor.`;
+  if (q.includes('cash') || q.includes('dollar') || q.includes('sell') || q.includes('need')) {
+    return `You have ${formatUsd(buckets.cashUsd)} in Digital Dollars (USDC / USDY) that you can spend or withdraw without worrying about market timing. ${recommendWhatToSpend(digest, 200)}`;
   }
 
-  // Question: Gains / PnL / taxes?
-  if (q.includes('gain') || q.includes('pnl') || q.includes('profit') || q.includes('loss') || q.includes('tax')) {
-    return `This week you banked ${formatUsd(digest.realizedPnlWeekUsd)} in realized ${digest.realizedPnlWeekUsd >= 0 ? 'gains' : 'losses'} across ${digest.tradeCountWeek} trades, and you are sitting on ${formatUsd(Math.abs(digest.unrealizedPnlUsd))} in unrealized ${digest.unrealizedPnlUsd >= 0 ? 'gains' : 'losses'} across your current holdings.`;
-  }
-
-  // Question: Past decisions / history?
-  if (q.includes('decision') || q.includes('history') || q.includes('past')) {
+  if (q.includes('decision') || q.includes('history') || q.includes('remember')) {
     if (decisions.length === 0) {
-      return 'You have not logged any approved or skipped swap decisions yet. Check a token or approve a rebalance plan to build your advisor memory.';
+      return "You haven't saved any coin checks or tidy-up plans yet. Check a coin on the Scam Check page to start your history.";
     }
-    return `You have ${decisions.length} recorded decision${decisions.length === 1 ? '' : 's'}. Most recently: ${decisions[0].subject} — ${decisions[0].summary}.`;
+    return `I remember ${decisions.length} past choice${decisions.length === 1 ? '' : 's'}. Most recently: ${decisions[0].subject} — ${decisions[0].summary}.`;
   }
 
-  // Default comprehensive synthesis
-  const topHolding = [...digest.holdings].sort((a, b) => b.valueUsd - a.valueUsd)[0];
-  return `Your ${formatUsd(digest.totalValueUsd)} wallet is ${formatPct(digest.valueChangeWeekPct, { signed: true })} over the past 7 days under a ${preset.label} profile. ${topHolding ? `Your largest holding is ${topHolding.name} (${topHolding.symbol}) at ${((topHolding.valueUsd / digest.totalValueUsd) * 100).toFixed(1)}%. ` : ''}Ask me about what moved your wallet, concentration risk, safe swap sizing, or realized gains.`;
+  return `Your wallet holds ${formatUsd(digest.totalValueUsd)} split between ${buckets.cashPct.toFixed(0)}% Digital Dollars, ${buckets.corePct.toFixed(0)}% Mainstream Crypto, and ${buckets.wildcardPct.toFixed(0)}% Wildcards. Ask me what moved your money this week, if you have too much risk, or which coin to spend for a $50 purchase.`;
 }
 
 const RPC_ENDPOINT =
