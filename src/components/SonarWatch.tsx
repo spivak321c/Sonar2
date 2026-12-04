@@ -356,6 +356,13 @@ export function SonarWatch() {
         if (!cancelled) {
           setItems(saved);
           setSelectedId(saved[0]?.id ?? null);
+          const latest = saved.reduce<string | null>((current, item) => {
+            if (!current) return item.lastCheckedAt;
+            return new Date(item.lastCheckedAt).getTime() > new Date(current).getTime()
+              ? item.lastCheckedAt
+              : current;
+          }, null);
+          setLastSync(latest);
           setHydrated(true);
         }
         return;
@@ -492,7 +499,17 @@ export function SonarWatch() {
             <p>Sonar keeps an eye on the tokens you hold and brings meaningful changes to the surface, in plain English.</p>
           </div>
           <div className="intro-action">
-            <div className="monitoring-note"><span className="signal-led" /> {autoRefresh ? 'Checks running while this tab is open' : 'Automatic checks paused'}</div>
+            <div className="monitoring-tools">
+              <div className="monitoring-note"><span className={`signal-led ${autoRefresh ? '' : 'signal-led-paused'}`} /> {autoRefresh ? 'Checks on while this tab is open' : 'Automatic checks paused'}</div>
+              <button
+                type="button"
+                className="monitor-toggle"
+                onClick={() => setAutoRefresh((value) => !value)}
+                aria-pressed={autoRefresh}
+              >
+                {autoRefresh ? 'Pause checks' : 'Resume checks'}
+              </button>
+            </div>
             <button type="button" className="button button-primary" onClick={() => setShowAdd(true)}><Plus size={16} /> Watch a token</button>
           </div>
         </section>
