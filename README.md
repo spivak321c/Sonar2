@@ -95,7 +95,7 @@ VITE_SOLANA_RPC=
 
 ## Design
 
-The UI uses a Sonar-specific implementation inspired by CoinGecko's published Moon brand guidance: Gecko Green, Moon Night, Moon Light, Inter typography, semantic alert colours, clear dividers and restrained elevation. See [docs/SONAR_WATCH_DESIGN.md](./docs/SONAR_WATCH_DESIGN.md).
+The UI uses an editorial watch-bulletin layout: horizontal navigation, a compact monitoring ledger, a readable token list and a focused evidence inspector. CoinGecko's published brand guidance informs Gecko Green and semantic status colour; Newsreader, Inter and IBM Plex Mono establish a product-specific type hierarchy. See [docs/SONAR_WATCH_DESIGN.md](./docs/SONAR_WATCH_DESIGN.md).
 
 ## Demo
 
@@ -103,7 +103,7 @@ Use the included Jupiter, Ondo USDY and Bonk sample addresses to explore the UI 
 
 Before recording or submitting a live-data demonstration:
 1. Configure a rotated CoinGecko key on the server.
-2. Confirm the data-mode indicator says **Live market data**.
+2. Confirm the demo notice is absent and the selected asset reports a live API snapshot.
 3. Use real token addresses and show the latest check times.
 4. Do not narrate demo values as live market data.
 

@@ -1,59 +1,83 @@
-# Sonar Watch — design direction
+# Sonar Watch — visual system
 
-## Intent
+## Product and point of view
 
-Sonar Watch is a consumer-facing protection companion, not a trading terminal. The interface should lower the cognitive load of monitoring on-chain assets: show a change first, explain its impact in ordinary language, and reveal the underlying signal on demand.
+- **Product:** Sonar watches the Solana tokens a person already owns and explains meaningful changes in the signals around those tokens.
+- **Character:** watchful, assured, editorial.
+- **World:** a concise market-watch bulletin — a field note prepared for someone who wants the facts without becoming a trader.
+- **Moments:** the ordered watchlist and the selected asset's latest evidence; a chronological change log when a real comparison crosses a threshold.
+- **Signature:** a quiet green signal rule marks the selected asset and the most important state. It appears only where it communicates active attention.
 
-## Visual foundation
+This is an **Operate** surface. The visitor is trying to understand whether a token needs attention. Scanability, truthful state, and a short path to the underlying evidence matter more than decorative expression.
 
-The design borrows principles and selected brand tokens from CoinGecko's public Moon / brand guidance, while keeping Sonar's own name, icon, copy and component implementation.
+## Brand and colour
 
-- Gecko Green: `#4BCC00` for primary actions and active monitoring.
-- Moon Night: `#0D1217` for the persistent navigation rail and monitoring hero.
-- Moon Light: `#FFFFFF` for working surfaces.
-- Inter for all UI text and tabular figures.
-- Semantic warning, danger and success colours are reserved for actual status.
-- Flat surfaces, quiet borders and limited shadows; hierarchy comes from spacing and typography.
-- Sentence case, compact but readable labels, and tabular numerals for financial values.
+Sonar uses its own layout and component implementation. CoinGecko's published brand guidance informs the brand accent and status semantics:
 
-Official references:
-- https://brand.coingecko.com/
-- https://brand.coingecko.com/visual-identity/color/core-brand-colors
-- https://brand.coingecko.com/visual-identity/color/tints-and-shades
-- https://brand.coingecko.com/visual-identity/typography/primary-typeface
-- https://brand.coingecko.com/visual-identity/style/effects
+- Gecko Green: `#4BCC00` (primary brand accent).
+- Primary ink: `#1B211D`.
+- Secondary ink: `#414A43`.
+- Muted text: `#707B72`.
+- Page: `#F6F6F1`.
+- Paper surface: `#FFFEFA`.
+- Hairline: `#DFE3DB`.
+- Success: deep green.
+- Warning: muted amber.
+- Danger: muted red.
 
-This is an independently implemented, Moon-inspired visual language. It is not a claim that Sonar embeds CoinGecko's proprietary Moon component library or is an official CoinGecko product.
+Colour strategy is restrained: neutral paper and ink carry most of the interface; green marks the selected row, primary action and healthy state. Amber and red only appear when the data justifies them. Do not use colour to decorate empty regions.
 
-## Product hierarchy
+The implementation follows the public CoinGecko brand guidance for Gecko Green and flat, low-elevation surfaces. It does not claim to bundle CoinGecko's internal Moon component library or reproduce unpublished Moon component tokens. No unrelated package sharing the name Moon is installed.
 
-1. **Overview:** whether the watchlist needs attention, number of assets monitored, new signals, and the latest observations.
-2. **Watchlist:** searchable assets with health state and last-check time.
-3. **Asset detail:** current price, authority status, top-pool liquidity, pool age, top-holder concentration and trade-count ratio.
-4. **Signal history:** chronological change events with the metric delta and a plain-English explanation.
+## Typography
 
-## Interaction principles
+- **Newsreader:** display headlines and important asset names. Use sparingly, at readable sizes.
+- **Inter:** interface text, labels, buttons and descriptions.
+- **IBM Plex Mono:** numeric values, addresses, and timestamps only.
 
-- The first-run experience seeds a small set of known examples so the interface is explorable without a wallet or API key.
-- Demo data is labelled everywhere it affects the experience. Demo snapshots do not produce simulated change alerts.
-- Adding a custom address triggers a real lookup. A custom address cannot silently resolve to invented fixture data.
-- Manual checks are always available. Automatic checks run every five minutes only while the browser is open and visible.
-- Removing an asset removes its local monitoring history.
-- Wallet connection remains optional and read-only.
+Avoid tiny tracked uppercase labels as a default. Use sentence case and meaningful words. The type scale should carry hierarchy rather than stacks of badges.
 
-## Alert principles
+## Layout
 
-Alert thresholds are visible in the README. Alerts are comparisons between observations, not forecasts. A missing metric is unknown, never a pass. Trade count ratios must not be described as volume-weighted pressure. A healthy status is not a safety guarantee.
+- No permanent sidebar. Primary navigation lives in the site header.
+- One centred content column with a generous reading width.
+- A short product introduction followed by a single monitoring summary ledger.
+- The main screen is an asymmetric two-column work area: a legible asset list and one selected-asset inspector.
+- The asset list uses rows and hairline dividers, not a grid of indistinguishable cards.
+- The inspector is separated by a single rule and shows evidence in a compact, readable sequence.
+- The signal log is a quiet chronological list, not another dashboard.
+
+## Interaction and content
+
+- The primary action is **Watch a token**. It opens one focused address form.
+- Selecting an asset updates the inspector without navigating away.
+- Filters and search operate on the watchlist.
+- Manual refresh is always available; the visible-tab polling interval is five minutes.
+- Wallet connection is optional and never blocks read-only token checks.
+- Demo data is identified as a sample. Demo snapshots never fabricate change events.
+- Baseline risk and post-baseline changes are different concepts and must not be conflated.
+- Missing data is always unknown, never a passing check.
+- Warnings explain the underlying observation in ordinary language.
+
+## Motion and detail
+
+- Interaction transitions use a short ease-out; avoid large entrance animations.
+- A spinner only appears during an actual request.
+- No pulsing dots, breathing glows, decorative orbits, gradient surfaces, drop-shadow stacks or parallax.
+- Hover states are small surface changes; pressed state is a subtle downward movement.
+- Respect reduced-motion preferences.
 
 ## Responsive behaviour and accessibility
 
-- Desktop uses a compact left navigation rail and a two-column overview.
-- Tablet collapses the rail and stacks panels where needed.
-- Mobile uses a bottom navigation bar, single-column cards and compact asset rows.
-- Interactive controls use semantic buttons and labels. Status is conveyed with text as well as colour.
-- Reduced-motion preferences disable non-essential animation.
-- The modal can be dismissed by the close button or backdrop.
+- Desktop shows the watchlist and selected-asset inspector side by side.
+- Tablet stacks the inspector below the list.
+- Mobile uses a two-row header and a single-column asset list. Secondary columns disappear rather than squeeze values into illegible widths.
+- Status always includes text, not colour alone.
+- Controls retain visible keyboard focus, descriptive labels and touch-friendly heights.
+- The add-token dialog can be dismissed using its close control or by clicking the backdrop.
 
-## Current MVP boundaries
+## Design methodology
 
-The browser owns the watchlist in local storage. No background job runs after the browser is closed. There is no server-side user account, push-notification service or cross-device synchronisation in this iteration. Those require persistent storage, authentication and a scheduled worker.
+The redesign applies the ordered audit-and-pass approach from **Unslop** by Damir Sokolovsky ([@heydamir](https://x.com/heydamir), CC BY 4.0): spacing, colour, icons, copy, typography, layout, details, visuals and motion. The product's existing behaviour and data truth remain intact.
+
+Reference: https://github.com/heydamir/unslop
