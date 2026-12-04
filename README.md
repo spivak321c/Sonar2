@@ -95,7 +95,7 @@ VITE_SOLANA_RPC=
 
 ## Design
 
-The UI uses a Sonar-specific implementation inspired by CoinGecko's published Moon brand guidance: Gecko Green, Moon Night, Moon Light, Inter typography, semantic alert colours, clear dividers and restrained elevation. See [docs/SONAR_WATCH_DESIGN.md](./docs/SONAR_WATCH_DESIGN.md).
+The UI uses an editorial watch-bulletin layout: horizontal navigation, a compact monitoring ledger, a readable token list and a focused evidence inspector. CoinGecko's published brand guidance informs Gecko Green and semantic status colour; Newsreader, Inter and IBM Plex Mono establish a product-specific type hierarchy. See [docs/SONAR_WATCH_DESIGN.md](./docs/SONAR_WATCH_DESIGN.md).
 
 ## Demo
 
