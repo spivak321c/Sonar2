@@ -9,7 +9,8 @@
     "build": "tsc -p tsconfig.json --noEmit && vite build",
     "start": "NODE_ENV=production tsx server.ts",
     "lint": "tsc -p tsconfig.json --noEmit",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "tsx scripts/test-watch-monitor.ts"
   },
   "dependencies": {
     "@solana/wallet-adapter-base": "^0.9.23",
