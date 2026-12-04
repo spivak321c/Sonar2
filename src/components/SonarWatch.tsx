@@ -3,27 +3,20 @@ import { useWallet } from '@solana/wallet-adapter-react';
 import { WalletMultiButton } from '@solana/wallet-adapter-react-ui';
 import {
   Activity,
-  ArrowDownRight,
-  ArrowUpRight,
   Bell,
   Check,
-  ChevronRight,
   CircleAlert,
   Clock3,
   Droplets,
   Eye,
   Fingerprint,
   Plus,
-  Radio,
   RefreshCw,
   Search,
-  ShieldAlert,
   ShieldCheck,
   Trash2,
   Users,
-  Wallet,
   X,
-  Zap,
 } from 'lucide-react';
 import { checkToken } from '../lib/verdict';
 import { SAMPLE_TOKENS } from '../lib/demoData';
@@ -41,14 +34,14 @@ import {
 } from '../lib/watchMonitor';
 import { formatAge, formatUsd, shortAddress } from '../lib/format';
 
-type View = 'overview' | 'watchlist' | 'activity';
+type View = 'watchlist' | 'activity';
 type Filter = 'all' | 'attention';
 
 const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
 const DEFAULT_SAMPLES = SAMPLE_TOKENS.slice(0, 3);
 
 function formatPrice(value: number | null): string {
-  if (value === null || !Number.isFinite(value)) return '—';
+  if (value === null || !Number.isFinite(value)) return 'Not available';
   return new Intl.NumberFormat('en-US', {
     style: 'currency',
     currency: 'USD',
@@ -58,36 +51,17 @@ function formatPrice(value: number | null): string {
 
 function timeAgo(value: string | undefined): string {
   if (!value) return 'Not checked yet';
-  const seconds = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 1000));
+  const timestamp = new Date(value).getTime();
+  if (!Number.isFinite(timestamp)) return 'Not checked yet';
+  const seconds = Math.max(0, Math.floor((Date.now() - timestamp) / 1000));
   if (seconds < 60) return 'Just now';
-  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
-  if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`;
-  return `${Math.floor(seconds / 86400)}d ago`;
+  if (seconds < 3600) return `${Math.floor(seconds / 60)} min ago`;
+  if (seconds < 86400) return `${Math.floor(seconds / 3600)} hr ago`;
+  return `${Math.floor(seconds / 86400)} days ago`;
 }
 
-function statusLabel(health: WatchHealth): string {
-  if (health === 'critical') return 'High risk';
-  if (health === 'warning') return 'Review';
-  return 'No new issues';
-}
-
-function severityLabel(severity: WatchSeverity): string {
-  if (severity === 'critical') return 'Critical';
-  if (severity === 'warning') return 'Watch';
-  return 'Update';
-}
-
-function getEventStyle(severity: WatchSeverity): string {
-  if (severity === 'critical') return 'event-critical';
-  if (severity === 'warning') return 'event-warning';
-  return 'event-info';
-}
-
-function signalValue(value: boolean | null): { label: string; kind: 'good' | 'bad' | 'unknown' } {
-  if (value === null) return { label: 'Not available', kind: 'unknown' };
-  return value
-    ? { label: 'Revoked', kind: 'good' }
-    : { label: 'Still active', kind: 'bad' };
+function getInitials(symbol: string): string {
+  return (symbol || '?').slice(0, 2).toUpperCase();
 }
 
 function getHealthClass(health: WatchHealth): string {
@@ -96,69 +70,248 @@ function getHealthClass(health: WatchHealth): string {
   return 'health-healthy';
 }
 
-function getInitials(symbol: string): string {
-  return (symbol || '?').slice(0, 2).toUpperCase();
+function getStatusLabel(item: WatchItem): string {
+  const health = getWatchHealth(item);
+  const hasChange = item.events.length > 0;
+  if (hasChange && health === 'critical') return 'Critical change';
+  if (hasChange && health === 'warning') return 'Change to review';
+  if (health === 'critical') return 'Risk flagged';
+  if (health === 'warning') return 'Review baseline';
+  return 'No signal flagged';
+}
+
+function signalValue(value: boolean | null): { label: string; tone: 'good' | 'bad' | 'unknown' } {
+  if (value === null) return { label: 'Not available', tone: 'unknown' };
+  return value
+    ? { label: 'Revoked', tone: 'good' }
+    : { label: 'Active', tone: 'bad' };
 }
 
 function SignalRow({
   icon,
   label,
   value,
-  detail,
+  note,
   tone = 'neutral',
 }: {
   icon: React.ReactNode;
   label: string;
   value: string;
-  detail?: string;
-  tone?: 'good' | 'warning' | 'bad' | 'neutral';
+  note?: string;
+  tone?: 'good' | 'bad' | 'neutral' | 'unknown';
 }) {
   return (
     <div className="signal-row">
-      <div className="signal-icon">{icon}</div>
-      <div className="min-w-0 flex-1">
-        <div className="signal-label">{label}</div>
-        {detail && <div className="signal-detail">{detail}</div>}
+      <div className="signal-row-icon">{icon}</div>
+      <div className="signal-row-copy">
+        <span>{label}</span>
+        {note && <small>{note}</small>}
       </div>
-      <span className={`signal-value signal-${tone}`}>{value}</span>
+      <strong className={`signal-${tone}`}>{value}</strong>
     </div>
   );
 }
 
-function EventRow({ event }: { event: WatchEvent }) {
-  const Icon = event.severity === 'critical'
-    ? ShieldAlert
+function EventRow({ event, index }: { event: WatchEvent; index: number }) {
+  const icon = event.severity === 'critical'
+    ? <CircleAlert size={16} />
     : event.severity === 'warning'
-      ? CircleAlert
-      : Activity;
+      ? <Eye size={16} />
+      : <Activity size={16} />;
+
   return (
-    <div className="event-row">
-      <div className={`event-icon ${getEventStyle(event.severity)}`}>
-        <Icon size={16} />
-      </div>
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="event-title">{event.title}</span>
-          <span className={`event-tag ${getEventStyle(event.severity)}`}>
-            {severityLabel(event.severity)}
-          </span>
+    <article className="change-row">
+      <div className="change-index">{String(index + 1).padStart(2, '0')}</div>
+      <div className={`change-symbol change-${event.severity}`}>{icon}</div>
+      <div className="change-copy">
+        <div className="change-title-line">
+          <h3>{event.title}</h3>
+          <span className={`severity severity-${event.severity}`}>{event.severity}</span>
         </div>
-        <p className="event-detail">{event.detail}</p>
-        <p className="event-meta">{event.symbol} · {timeAgo(event.createdAt)}</p>
+        <p>{event.detail}</p>
+        <div className="change-meta">{event.tokenName} · {event.symbol} · {timeAgo(event.createdAt)}</div>
       </div>
-      {event.metric && <div className="event-metric">{event.metric}</div>}
-    </div>
+      {event.metric && <div className="change-metric">{event.metric}</div>}
+    </article>
   );
 }
 
 function TokenMark({ symbol }: { symbol: string }) {
-  return <div className="token-mark">{getInitials(symbol)}</div>;
+  return <div className="token-mark" aria-hidden="true">{getInitials(symbol)}</div>;
+}
+
+function WatchlistRow({
+  item,
+  selected,
+  onSelect,
+}: {
+  item: WatchItem;
+  selected: boolean;
+  onSelect: () => void;
+}) {
+  const health = getWatchHealth(item);
+  return (
+    <button
+      type="button"
+      className={`asset-row ${selected ? 'asset-row-selected' : ''}`}
+      onClick={onSelect}
+      aria-pressed={selected}
+    >
+      <span className="asset-identity">
+        <TokenMark symbol={item.symbol} />
+        <span className="asset-name">
+          <strong>{item.name}</strong>
+          <small>{item.symbol} <span>·</span> {shortAddress(item.address, 4)}</small>
+        </span>
+      </span>
+      <span className="asset-price">
+        <strong>{formatPrice(item.snapshot.priceUsd)}</strong>
+        <small>latest price</small>
+      </span>
+      <span className="asset-liquidity">
+        <strong>{formatUsd(item.snapshot.topPoolLiquidityUsd, { compact: true })}</strong>
+        <small>top pool</small>
+      </span>
+      <span className="asset-status">
+        <span className={`health-label ${getHealthClass(health)}`}>
+          <i />
+          {getStatusLabel(item)}
+        </span>
+        <small>{timeAgo(item.lastCheckedAt)}</small>
+      </span>
+    </button>
+  );
+}
+
+function TokenDetail({
+  item,
+  onRemove,
+}: {
+  item: WatchItem;
+  onRemove: (item: WatchItem) => void;
+}) {
+  const health = getWatchHealth(item);
+  const mint = signalValue(item.snapshot.mintAuthorityRevoked);
+  const freeze = signalValue(item.snapshot.freezeAuthorityRevoked);
+
+  return (
+    <aside className="asset-inspector" aria-label={`Details for ${item.name}`}>
+      <div className="inspector-heading">
+        <span>Selected asset</span>
+        <span className="inspector-timestamp"><Clock3 size={13} /> {timeAgo(item.lastCheckedAt)}</span>
+      </div>
+
+      <div className="inspector-identity">
+        <TokenMark symbol={item.symbol} />
+        <div>
+          <h2>{item.name}</h2>
+          <p>{item.symbol} <span>·</span> {shortAddress(item.address, 5)}</p>
+        </div>
+      </div>
+
+      <div className="inspector-value">
+        <div>
+          <span>Latest price</span>
+          <strong>{formatPrice(item.snapshot.priceUsd)}</strong>
+        </div>
+        <span className={`health-label ${getHealthClass(health)}`}>
+          <i />
+          {getStatusLabel(item)}
+        </span>
+      </div>
+
+      <div className="inspector-section-title">
+        <h3>What the latest check found</h3>
+        <span>CoinGecko data</span>
+      </div>
+
+      <div className="signal-list">
+        <SignalRow
+          icon={<Fingerprint size={15} />}
+          label="Mint authority"
+          value={mint.label}
+          note="Can new tokens be created?"
+          tone={mint.tone}
+        />
+        <SignalRow
+          icon={<ShieldCheck size={15} />}
+          label="Freeze authority"
+          value={freeze.label}
+          note="Can token accounts be frozen?"
+          tone={freeze.tone}
+        />
+        <SignalRow
+          icon={<Droplets size={15} />}
+          label="Top-pool liquidity"
+          value={formatUsd(item.snapshot.topPoolLiquidityUsd, { compact: true })}
+          note="Liquidity in the largest tracked pool"
+        />
+        <SignalRow
+          icon={<Clock3 size={15} />}
+          label="Pool age"
+          value={formatAge(item.snapshot.topPoolAgeHours)}
+        />
+        <SignalRow
+          icon={<Users size={15} />}
+          label="Top ten holders"
+          value={item.snapshot.top10HolderSharePct === null ? 'Not available' : `${item.snapshot.top10HolderSharePct.toFixed(1)}%`}
+          note="Combined share of the ten largest wallets"
+        />
+        <SignalRow
+          icon={<Activity size={15} />}
+          label="Buy / sell trade count"
+          value={item.snapshot.buyVsSellRatio24h === null ? 'Not available' : `${item.snapshot.buyVsSellRatio24h.toFixed(2)}×`}
+          note="Trade count ratio, not trade volume"
+        />
+      </div>
+
+      {item.snapshot.reasons.length > 0 && (
+        <div className="inspector-reading">
+          <h3>Plain-English reading</h3>
+          {item.snapshot.reasons.slice(0, 2).map((reason, index) => (
+            <div className="reading-line" key={`${reason.question}-${index}`}>
+              <span className={`reading-dot reading-${reason.level}`} />
+              <p>{reason.text}</p>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="inspector-foot">
+        <span>{item.snapshot.demo ? 'Sample snapshot' : 'Live API snapshot'}</span>
+        <button type="button" onClick={() => onRemove(item)}><Trash2 size={14} /> Remove</button>
+      </div>
+      <p className="inspector-disclaimer">Unavailable data is not a pass. A healthy reading is not a guarantee that a token is safe.</p>
+    </aside>
+  );
+}
+
+function EmptyWatchlist({ onAdd }: { onAdd: () => void }) {
+  return (
+    <div className="empty-watchlist">
+      <div className="empty-mark"><Eye size={21} /></div>
+      <h3>Nothing on your watchlist yet.</h3>
+      <p>Add a Solana token to take its first snapshot. Sonar will compare future checks with that starting point.</p>
+      <button type="button" className="button button-primary" onClick={onAdd}><Plus size={16} /> Watch a token</button>
+    </div>
+  );
+}
+
+function EmptyActivity({ onGoToWatchlist }: { onGoToWatchlist: () => void }) {
+  return (
+    <div className="empty-activity">
+      <div className="empty-mark"><Activity size={21} /></div>
+      <h3>No changes recorded yet.</h3>
+      <p>This log fills when a later check differs enough from the first snapshot to warrant your attention. Demo snapshots never invent change alerts.</p>
+      <button type="button" className="text-action" onClick={onGoToWatchlist}>Back to your watchlist</button>
+    </div>
+  );
 }
 
 export function SonarWatch() {
-  const { connected, publicKey } = useWallet();
+  const { connected } = useWallet();
   const [items, setItems] = useState<WatchItem[]>([]);
-  const [view, setView] = useState<View>('overview');
+  const [view, setView] = useState<View>('watchlist');
   const [filter, setFilter] = useState<Filter>('all');
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -183,9 +336,9 @@ export function SonarWatch() {
   const demoMode = items.length > 0 && demoCount === items.length;
   const mixedDemoMode = demoCount > 0 && demoCount < items.length;
   const visibleItems = useMemo(() => {
+    const needle = search.trim().toLowerCase();
     return items.filter((item) => {
       const matchesFilter = filter === 'all' || getWatchHealth(item) !== 'healthy';
-      const needle = search.trim().toLowerCase();
       const matchesSearch =
         !needle ||
         item.name.toLowerCase().includes(needle) ||
@@ -242,8 +395,7 @@ export function SonarWatch() {
       const updated = await Promise.all(
         items.map(async (item) => {
           try {
-            const snapshot = await checkToken(item.address);
-            return refreshWatchItem(item, snapshot);
+            return refreshWatchItem(item, await checkToken(item.address));
           } catch {
             return item;
           }
@@ -268,7 +420,7 @@ export function SonarWatch() {
 
   useEffect(() => {
     if (!toast) return;
-    const timeout = window.setTimeout(() => setToast(null), 2600);
+    const timeout = window.setTimeout(() => setToast(null), 2800);
     return () => window.clearTimeout(timeout);
   }, [toast]);
 
@@ -276,7 +428,7 @@ export function SonarWatch() {
     const clean = address.trim();
     if (!clean) return;
     if (items.some((item) => item.address.toLowerCase() === clean.toLowerCase())) {
-      setError('That token is already in your watchlist.');
+      setError('That token is already on your watchlist.');
       return;
     }
     setAdding(true);
@@ -292,7 +444,7 @@ export function SonarWatch() {
       setDraftAddress('');
       setShowAdd(false);
       setView('watchlist');
-      setToast(`${result.symbol} added to Sonar Watch`);
+      setToast(`${result.symbol} added to your watchlist`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not inspect that token address.');
     } finally {
@@ -309,299 +461,184 @@ export function SonarWatch() {
     setToast(`${item.symbol} removed from your watchlist`);
   }
 
-  const navItems: Array<{ id: View; label: string; icon: React.ReactNode }> = [
-    { id: 'overview', label: 'Overview', icon: <Activity size={17} /> },
-    { id: 'watchlist', label: 'My watchlist', icon: <Eye size={17} /> },
-    { id: 'activity', label: 'Signal history', icon: <Bell size={17} /> },
-  ];
-
   return (
     <div className="sonar-app">
-      <aside className="sonar-sidebar">
-        <div className="brand-lockup">
-          <div className="brand-symbol"><Radio size={20} strokeWidth={2.4} /></div>
-          <div>
-            <div className="brand-name">sonar<span>.</span></div>
-            <div className="brand-caption">SOLANA WATCH</div>
-          </div>
-        </div>
+      <header className="site-header">
+        <a className="wordmark" href="/" aria-label="Sonar home">
+          <span className="wordmark-symbol" aria-hidden="true"><i /><i /><i /></span>
+          <span>sonar</span>
+        </a>
 
-        <div className="sidebar-section-label">WORKSPACE</div>
-        <nav className="sidebar-nav" aria-label="Main navigation">
-          {navItems.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setView(item.id)}
-              className={`sidebar-link ${view === item.id ? 'sidebar-link-active' : ''}`}
-            >
-              {item.icon}
-              <span>{item.label}</span>
-              {item.id === 'activity' && events.length > 0 && (
-                <span className="nav-count">{events.length}</span>
-              )}
-            </button>
-          ))}
+        <nav className="primary-nav" aria-label="Main navigation">
+          <button type="button" className={view === 'watchlist' ? 'nav-active' : ''} onClick={() => setView('watchlist')}>Watchlist</button>
+          <button type="button" className={view === 'activity' ? 'nav-active' : ''} onClick={() => setView('activity')}>
+            Signal log{events.length > 0 && <span className="nav-total">{events.length}</span>}
+          </button>
         </nav>
 
-        <div className="sidebar-bottom">
-          <div className="sidebar-note">
-            <div className="sidebar-note-icon"><ShieldCheck size={17} /></div>
-            <div>
-              <strong>Read-only protection</strong>
-              <p>Sonar never asks to move your funds.</p>
-            </div>
-          </div>
-          <div className="sidebar-footer">
-            <span className="status-dot" />
-            <span>{autoRefresh ? 'Monitoring enabled' : 'Monitoring paused'}</span>
-          </div>
+        <div className="header-actions">
+          <span className={`connection-state ${connected ? 'connection-connected' : ''}`}>
+            <i /> {connected ? 'Wallet connected' : 'Wallet optional'}
+          </span>
+          <WalletMultiButton />
         </div>
-      </aside>
+      </header>
 
-      <div className="sonar-main">
-        <header className="topbar">
-          <div className="topbar-breadcrumb">
-            <span>SONAR</span><ChevronRight size={13} /><strong>{view === 'overview' ? 'Overview' : view === 'watchlist' ? 'My watchlist' : 'Signal history'}</strong>
+      <main className="page-wrap">
+        <section className="intro">
+          <div className="intro-copy">
+            <div className="eyebrow"><span className="eyebrow-line" /> SOLANA / TOKEN MONITORING</div>
+            <h1>Know when the<br className="desktop-break" /> picture changes.</h1>
+            <p>Sonar keeps an eye on the tokens you hold and brings meaningful changes to the surface, in plain English.</p>
           </div>
-          <div className="topbar-actions">
-            <div className={`data-mode-pill ${demoMode ? 'data-mode-demo' : 'data-mode-live'}`}>
-              <span className="status-dot" />
-              {demoMode ? 'Demo environment' : mixedDemoMode ? 'Mixed data' : 'Live market data'}
-            </div>
-            <WalletMultiButton />
+          <div className="intro-action">
+            <div className="monitoring-note"><span className="signal-led" /> {autoRefresh ? 'Checks running while this tab is open' : 'Automatic checks paused'}</div>
+            <button type="button" className="button button-primary" onClick={() => setShowAdd(true)}><Plus size={16} /> Watch a token</button>
           </div>
-        </header>
+        </section>
 
-        <main className="page-content">
-          {(demoMode || mixedDemoMode) && (
-            <div className="demo-notice">
-              <CircleAlert size={16} />
-              <span><strong>{mixedDemoMode ? 'Some sample data is active.' : 'Demo data is active.'}</strong> Sample readings are not live market measurements. Add a rotated CoinGecko API key to Vercel's server-side environment to inspect custom tokens with live data.</span>
-            </div>
-          )}
+        {(demoMode || mixedDemoMode) && (
+          <div className="demo-note">
+            <span className="demo-note-mark">i</span>
+            <p><strong>{mixedDemoMode ? 'Sample and live snapshots are mixed.' : 'This is a sample watchlist.'}</strong> The readings below are illustrative, not live measurements. Custom tokens need a server-side CoinGecko API key.</p>
+            <span className="demo-note-label">DEMO</span>
+          </div>
+        )}
 
-          {error && (
-            <div className="error-notice" role="alert">
-              <CircleAlert size={16} /><span>{error}</span>
-              <button type="button" onClick={() => setError(null)} aria-label="Dismiss error"><X size={15} /></button>
-            </div>
-          )}
+        {error && (
+          <div className="error-note" role="alert">
+            <CircleAlert size={16} /><span>{error}</span>
+            <button type="button" onClick={() => setError(null)} aria-label="Dismiss error"><X size={15} /></button>
+          </div>
+        )}
 
-          {view === 'overview' && (
-            <>
-              <section className="page-heading">
+        <section className="status-ledger" aria-label="Monitoring summary">
+          <div className="ledger-item">
+            <strong>{String(items.length).padStart(2, '0')}</strong>
+            <span>Tokens watched</span>
+          </div>
+          <div className="ledger-item ledger-attention">
+            <strong>{String(attentionCount).padStart(2, '0')}</strong>
+            <span>Need a closer look</span>
+          </div>
+          <div className="ledger-item">
+            <strong>{String(events.length).padStart(2, '0')}</strong>
+            <span>New changes</span>
+          </div>
+          <div className="ledger-updated">
+            <span>Last checked</span>
+            <strong>{lastSync ? timeAgo(lastSync) : 'Waiting for first check'}</strong>
+            <button type="button" onClick={refreshAll} disabled={refreshing || items.length === 0} aria-label="Refresh watchlist">
+              <RefreshCw size={15} className={refreshing ? 'spin' : ''} />
+            </button>
+          </div>
+        </section>
+
+        {view === 'watchlist' ? (
+          <section className="work-area">
+            <div className="watchlist-column">
+              <div className="section-heading">
                 <div>
-                  <div className="eyebrow"><span className="eyebrow-line" /> POST-PURCHASE SECURITY</div>
-                  <h1>Stay ahead of what changes.</h1>
-                  <p>Sonar watches the tokens you own and explains the signals that deserve your attention.</p>
+                  <span className="section-index">01 / WATCHLIST</span>
+                  <h2>Your tokens</h2>
+                  <p>Each token gets a baseline. Future checks are compared against it.</p>
                 </div>
-                <div className="heading-actions">
-                  <button type="button" className="button button-secondary" onClick={() => setAutoRefresh((value) => !value)}>
-                    <Radio size={16} /> {autoRefresh ? 'Pause checks' : 'Resume checks'}
-                  </button>
-                  <button type="button" className="button button-primary" onClick={() => setShowAdd(true)}>
-                    <Plus size={17} /> Add a token
-                  </button>
-                </div>
-              </section>
-
-              <section className="watch-hero">
-                <div className="hero-orbit hero-orbit-one" />
-                <div className="hero-orbit hero-orbit-two" />
-                <div className="hero-copy">
-                  <div className="hero-overline"><span className="hero-pulse" /> PROTECTION STATUS</div>
-                  <h2>Your watchlist is<br /><em>in view.</em></h2>
-                  <p>Small changes can become expensive surprises. Sonar compares each check with the last one, so you can see what actually moved.</p>
-                  <div className="hero-footnote"><Clock3 size={13} /> Checks every 5 minutes while this page is open</div>
-                </div>
-                <div className="hero-summary">
-                  <div className="hero-summary-label">MONITORED ASSETS</div>
-                  <div className="hero-summary-number">{String(items.length).padStart(2, '0')}</div>
-                  <div className="hero-summary-divider" />
-                  <div className="hero-summary-stats">
-                    <div><span className="hero-stat-dot dot-warning" /><strong>{String(attentionCount).padStart(2, '0')}</strong><small>Need a look</small></div>
-                    <div><span className="hero-stat-dot dot-good" /><strong>{String(Math.max(items.length - attentionCount, 0)).padStart(2, '0')}</strong><small>Looking steady</small></div>
-                  </div>
-                  <div className="hero-sync">
-                    <span>LAST CHECK</span>
-                    <strong>{lastSync ? timeAgo(lastSync) : 'Waiting for first check'}</strong>
-                    <button type="button" onClick={refreshAll} disabled={refreshing || items.length === 0} aria-label="Refresh all watched tokens">
-                      <RefreshCw size={14} className={refreshing ? 'spin' : ''} />
-                    </button>
-                  </div>
-                </div>
-              </section>
-
-              <section className="stat-grid">
-                <div className="stat-card">
-                  <div className="stat-card-top"><span>ASSETS WATCHED</span><Eye size={16} /></div>
-                  <div className="stat-number">{items.length.toString().padStart(2, '0')}</div>
-                  <div className="stat-caption">Tokens in your personal watchlist</div>
-                </div>
-                <div className="stat-card">
-                  <div className="stat-card-top"><span>NEEDS ATTENTION</span><CircleAlert size={16} /></div>
-                  <div className={`stat-number ${attentionCount ? 'stat-number-warning' : ''}`}>{attentionCount.toString().padStart(2, '0')}</div>
-                  <div className="stat-caption">{criticalCount} high-risk · {Math.max(attentionCount - criticalCount, 0)} worth reviewing</div>
-                </div>
-                <div className="stat-card">
-                  <div className="stat-card-top"><span>NEW SIGNALS</span><Activity size={16} /></div>
-                  <div className="stat-number">{events.length.toString().padStart(2, '0')}</div>
-                  <div className="stat-caption">Changes found across your saved checks</div>
-                </div>
-              </section>
-
-              <section className="content-grid">
-                <div className="panel watchlist-panel">
-                  <div className="panel-heading">
-                    <div>
-                      <div className="panel-kicker">YOUR ASSETS</div>
-                      <h2>Watchlist</h2>
-                      <p>Latest observations, at a glance.</p>
-                    </div>
-                    <button type="button" className="text-link" onClick={() => setView('watchlist')}>View all <ChevronRight size={15} /></button>
-                  </div>
-                  <WatchlistTable
-                    items={visibleItems.slice(0, 5)}
-                    selectedId={selectedItem?.id ?? null}
-                    onSelect={(item) => { setSelectedId(item.id); setView('watchlist'); }}
-                    onRemove={removeToken}
-                  />
-                  {items.length === 0 && <EmptyState onAdd={() => setShowAdd(true)} />}
-                </div>
-
-                <div className="panel signals-panel">
-                  <div className="panel-heading">
-                    <div>
-                      <div className="panel-kicker">WHAT CHANGED</div>
-                      <h2>Recent signals</h2>
-                      <p>New findings from your latest checks.</p>
-                    </div>
-                    <span className="signal-count">{events.length}</span>
-                  </div>
-                  {events.length ? (
-                    <div className="event-list compact-event-list">
-                      {events.slice(0, 4).map((event) => <EventRow key={event.id} event={event} />)}
-                    </div>
-                  ) : (
-                    <div className="quiet-state">
-                      <div className="quiet-state-icon"><ShieldCheck size={21} /></div>
-                      <strong>No new changes yet</strong>
-                      <p>When a monitored signal moves beyond its threshold, you'll see what changed and why it matters here.</p>
-                    </div>
-                  )}
-                  <div className="panel-footnote"><span className="tiny-live-dot" /> {autoRefresh ? 'Automatic checks are on' : 'Automatic checks are paused'}</div>
-                </div>
-              </section>
-            </>
-          )}
-
-          {view === 'watchlist' && (
-            <>
-              <section className="page-heading">
-                <div>
-                  <div className="eyebrow"><span className="eyebrow-line" /> YOUR PERSONAL MONITOR</div>
-                  <h1>My watchlist.</h1>
-                  <p>Every token gets a baseline. New observations are compared against it.</p>
-                </div>
-                <div className="heading-actions">
-                  <button type="button" className="button button-secondary" onClick={refreshAll} disabled={refreshing}>
-                    <RefreshCw size={16} className={refreshing ? 'spin' : ''} /> {refreshing ? 'Checking…' : 'Check now'}
-                  </button>
-                  <button type="button" className="button button-primary" onClick={() => setShowAdd(true)}>
-                    <Plus size={17} /> Add a token
-                  </button>
-                </div>
-              </section>
-              <div className="watchlist-toolbar">
-                <div className="filter-tabs">
-                  <button type="button" className={filter === 'all' ? 'filter-active' : ''} onClick={() => setFilter('all')}>All assets <span>{items.length}</span></button>
-                  <button type="button" className={filter === 'attention' ? 'filter-active' : ''} onClick={() => setFilter('attention')}>Needs attention <span>{attentionCount}</span></button>
-                </div>
-                <label className="search-field"><Search size={16} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search tokens or addresses" /></label>
+                <button type="button" className="quiet-button" onClick={refreshAll} disabled={refreshing || items.length === 0}>
+                  <RefreshCw size={14} className={refreshing ? 'spin' : ''} /> {refreshing ? 'Checking' : 'Check now'}
+                </button>
               </div>
-              <section className="content-grid watchlist-detail-grid">
-                <div className="panel full-watchlist-panel">
-                  <WatchlistTable
-                    items={visibleItems}
-                    selectedId={selectedItem?.id ?? null}
-                    onSelect={(item) => setSelectedId(item.id)}
-                    onRemove={removeToken}
+
+              <div className="list-controls">
+                <div className="filter-tabs" role="group" aria-label="Filter watchlist">
+                  <button type="button" className={filter === 'all' ? 'filter-active' : ''} onClick={() => setFilter('all')}>All <span>{items.length}</span></button>
+                  <button type="button" className={filter === 'attention' ? 'filter-active' : ''} onClick={() => setFilter('attention')}>Review <span>{attentionCount}</span></button>
+                </div>
+                <label className="search-box">
+                  <Search size={15} />
+                  <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Find a token" aria-label="Search tokens" />
+                </label>
+              </div>
+
+              <div className="asset-list">
+                <div className="asset-list-head">
+                  <span>Asset</span>
+                  <span>Price</span>
+                  <span>Liquidity</span>
+                  <span>Latest check</span>
+                </div>
+                {visibleItems.map((item) => (
+                  <WatchlistRow
+                    key={item.id}
+                    item={item}
+                    selected={selectedItem?.id === item.id}
+                    onSelect={() => setSelectedId(item.id)}
                   />
-                  {visibleItems.length === 0 && (
-                    <div className="quiet-state">
-                      <Search size={22} />
-                      <strong>No matching assets</strong>
-                      <p>Try another search or switch the filter.</p>
-                    </div>
-                  )}
-                </div>
-                <div className="panel detail-panel">
-                  {selectedItem ? (
-                    <TokenDetail item={selectedItem} onRemove={removeToken} />
-                  ) : (
-                    <EmptyState onAdd={() => setShowAdd(true)} />
-                  )}
-                </div>
-              </section>
-            </>
-          )}
-
-          {view === 'activity' && (
-            <>
-              <section className="page-heading">
-                <div>
-                  <div className="eyebrow"><span className="eyebrow-line" /> MONITORING HISTORY</div>
-                  <h1>Signal history.</h1>
-                  <p>A running record of changes detected between your saved observations.</p>
-                </div>
-                <div className="heading-actions">
-                  <button type="button" className="button button-secondary" onClick={refreshAll} disabled={refreshing}>
-                    <RefreshCw size={16} className={refreshing ? 'spin' : ''} /> {refreshing ? 'Checking…' : 'Check now'}
-                  </button>
-                </div>
-              </section>
-              <section className="panel activity-panel">
-                <div className="panel-heading">
-                  <div><div className="panel-kicker">ALL MONITORED ASSETS</div><h2>Recent observations</h2><p>Signals are created when a change crosses a defined threshold.</p></div>
-                  <span className="signal-count">{events.length}</span>
-                </div>
-                {events.length ? (
-                  <div className="event-list">
-                    {events.map((event) => <EventRow key={event.id} event={event} />)}
-                  </div>
-                ) : (
-                  <div className="quiet-state activity-quiet">
-                    <div className="quiet-state-icon"><Activity size={21} /></div>
-                    <strong>Your signal history starts here</strong>
-                    <p>Once a token has been checked more than once, Sonar can compare its price, pool liquidity, holder concentration and authority settings.</p>
-                    <button type="button" className="button button-secondary" onClick={() => setView('watchlist')}>Open watchlist <ChevronRight size={15} /></button>
-                  </div>
+                ))}
+                {visibleItems.length === 0 && (
+                  items.length === 0
+                    ? <EmptyWatchlist onAdd={() => setShowAdd(true)} />
+                    : <div className="list-empty"><Search size={18} /><span>No tokens match that search.</span></div>
                 )}
-              </section>
-            </>
-          )}
+              </div>
 
-          <footer className="app-footer">
-            <div className="footer-brand"><span className="footer-mark"><Radio size={14} /></span> SONAR WATCH</div>
-            <div className="footer-disclaimer">Market observations, not guarantees. Always verify before trading.</div>
-            <div className="footer-attribution">Data by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">CoinGecko API</a></div>
-          </footer>
-        </main>
-      </div>
+              <div className="list-footnote">
+                <span>Showing {visibleItems.length} of {items.length} tokens</span>
+                <span>{demoMode ? 'Sample observations' : 'CoinGecko observations'}</span>
+              </div>
+            </div>
+
+            {selectedItem ? (
+              <TokenDetail item={selectedItem} onRemove={removeToken} />
+            ) : (
+              <aside className="inspector-placeholder">
+                <Eye size={21} />
+                <p>Select a token to inspect its latest snapshot.</p>
+              </aside>
+            )}
+          </section>
+        ) : (
+          <section className="activity-page">
+            <div className="section-heading">
+              <div>
+                <span className="section-index">02 / SIGNAL LOG</span>
+                <h2>What changed</h2>
+                <p>A record of meaningful differences between successful checks.</p>
+              </div>
+              <button type="button" className="quiet-button" onClick={refreshAll} disabled={refreshing || items.length === 0}>
+                <RefreshCw size={14} className={refreshing ? 'spin' : ''} /> {refreshing ? 'Checking' : 'Check now'}
+              </button>
+            </div>
+            {events.length > 0 ? (
+              <div className="change-list">
+                {events.map((event, index) => <EventRow key={event.id} event={event} index={index} />)}
+              </div>
+            ) : (
+              <EmptyActivity onGoToWatchlist={() => setView('watchlist')} />
+            )}
+          </section>
+        )}
+
+        <footer className="page-footer">
+          <div className="footer-brand"><span className="wordmark-symbol"><i /><i /><i /></span> SONAR</div>
+          <p>Market observations, not guarantees. Always verify before trading.</p>
+          <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">Market data by CoinGecko</a>
+        </footer>
+      </main>
 
       {showAdd && (
         <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowAdd(false); }}>
           <section className="add-modal" role="dialog" aria-modal="true" aria-labelledby="add-modal-title">
-            <div className="modal-topline"><div className="modal-icon"><Plus size={19} /></div><button type="button" className="icon-button" onClick={() => setShowAdd(false)} aria-label="Close dialog"><X size={18} /></button></div>
-            <div className="panel-kicker">EXPAND YOUR COVERAGE</div>
-            <h2 id="add-modal-title">Add a token to watch.</h2>
-            <p>Paste a Solana token mint address. Sonar will create a baseline from the latest available on-chain market signals.</p>
+            <div className="modal-top">
+              <span className="section-index">ADD TO WATCHLIST</span>
+              <button type="button" className="modal-close" onClick={() => setShowAdd(false)} aria-label="Close dialog"><X size={18} /></button>
+            </div>
+            <h2 id="add-modal-title">Keep an eye on a token.</h2>
+            <p>Paste a Solana token mint address. Sonar will take its first snapshot and use it as the reference for future checks.</p>
             <form onSubmit={(event) => { event.preventDefault(); addToken(draftAddress); }}>
-              <label className="form-label" htmlFor="token-address">TOKEN MINT ADDRESS</label>
-              <input id="token-address" className="modal-input" value={draftAddress} onChange={(event) => setDraftAddress(event.target.value)} placeholder="Paste Solana token address" autoFocus />
-              <div className="sample-row">
-                <span>Try a known token:</span>
+              <label htmlFor="token-address">Token mint address</label>
+              <input id="token-address" className="address-input" value={draftAddress} onChange={(event) => setDraftAddress(event.target.value)} placeholder="Paste a Solana address" autoFocus />
+              <div className="sample-picks">
+                <span>Try a known token</span>
                 {DEFAULT_SAMPLES.map((sample) => (
                   <button key={sample.address} type="button" onClick={() => setDraftAddress(sample.address)}>{sample.label.split(' ')[0]}</button>
                 ))}
@@ -609,116 +646,16 @@ export function SonarWatch() {
               <div className="modal-actions">
                 <button type="button" className="button button-secondary" onClick={() => setShowAdd(false)}>Cancel</button>
                 <button type="submit" className="button button-primary" disabled={!draftAddress.trim() || adding}>
-                  {adding ? <><RefreshCw size={15} className="spin" /> Checking token…</> : <><Eye size={15} /> Start watching</>}
+                  {adding ? <><RefreshCw size={15} className="spin" /> Checking token</> : <><Eye size={15} /> Start watching</>}
                 </button>
               </div>
             </form>
-            <div className="modal-security"><ShieldCheck size={15} /> Read-only inspection. No transaction or wallet signature required.</div>
+            <div className="modal-assurance"><ShieldCheck size={15} /> Read-only check. No transaction or signature required.</div>
           </section>
         </div>
       )}
 
-      {toast && <div className="sonar-toast"><Check size={16} /> {toast}</div>}
-    </div>
-  );
-}
-
-function WatchlistTable({
-  items,
-  selectedId,
-  onSelect,
-  onRemove,
-}: {
-  items: WatchItem[];
-  selectedId: string | null;
-  onSelect: (item: WatchItem) => void;
-  onRemove: (item: WatchItem) => void;
-}) {
-  if (!items.length) return null;
-  return (
-    <div className="watch-table">
-      <div className="watch-table-head">
-        <span>ASSET</span><span>PRICE</span><span>POOL LIQUIDITY</span><span>STATUS</span>
-      </div>
-      {items.map((item) => {
-        const health = getWatchHealth(item);
-        return (
-          <div key={item.id} className={`watch-row ${selectedId === item.id ? 'watch-row-selected' : ''}`}>
-            <button type="button" className="watch-row-main" onClick={() => onSelect(item)}>
-              <TokenMark symbol={item.symbol} />
-              <span className="watch-token-copy">
-                <strong>{item.name}</strong>
-                <small>{item.symbol} · {shortAddress(item.address, 4)}</small>
-              </span>
-            </button>
-            <button type="button" className="watch-cell-button" onClick={() => onSelect(item)}>
-              <strong>{formatPrice(item.snapshot.priceUsd)}</strong>
-              <small>Market price</small>
-            </button>
-            <button type="button" className="watch-cell-button liquidity-cell" onClick={() => onSelect(item)}>
-              <strong>{formatUsd(item.snapshot.topPoolLiquidityUsd, { compact: true })}</strong>
-              <small>Top pool</small>
-            </button>
-            <div className="watch-row-status">
-              <span className={`health-pill ${getHealthClass(health)}`}><span />{statusLabel(health)}</span>
-              <small>{timeAgo(item.lastCheckedAt)}</small>
-            </div>
-            <div className="watch-row-action">
-              <button type="button" onClick={() => onSelect(item)} aria-label={`Inspect ${item.symbol}`}><ChevronRight size={17} /></button>
-              <button type="button" onClick={() => onRemove(item)} aria-label={`Remove ${item.symbol}`}><Trash2 size={15} /></button>
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-function TokenDetail({ item, onRemove }: { item: WatchItem; onRemove: (item: WatchItem) => void }) {
-  const health = getWatchHealth(item);
-  const mint = signalValue(item.snapshot.mintAuthorityRevoked);
-  const freeze = signalValue(item.snapshot.freezeAuthorityRevoked);
-  return (
-    <div>
-      <div className="detail-asset-head">
-        <TokenMark symbol={item.symbol} />
-        <div className="min-w-0 flex-1">
-          <h2>{item.name}</h2>
-          <p>{item.symbol} · {shortAddress(item.address, 5)}</p>
-        </div>
-        <span className={`health-pill ${getHealthClass(health)}`}><span />{statusLabel(health)}</span>
-      </div>
-      <div className="detail-price-block">
-        <div className="detail-price-label">LATEST MARKET PRICE</div>
-        <div className="detail-price">{formatPrice(item.snapshot.priceUsd)}</div>
-        <div className="detail-price-meta"><Clock3 size={13} /> Checked {timeAgo(item.lastCheckedAt)}</div>
-      </div>
-      <div className="detail-section-heading"><span>SECURITY & LIQUIDITY</span><span>COINGECKO DATA</span></div>
-      <div className="signal-list">
-        <SignalRow icon={<Fingerprint size={15} />} label="Mint authority" value={mint.label} tone={mint.kind === 'good' ? 'good' : mint.kind === 'bad' ? 'bad' : 'neutral'} detail="Can new tokens be created?" />
-        <SignalRow icon={<ShieldCheck size={15} />} label="Freeze authority" value={freeze.label} tone={freeze.kind === 'good' ? 'good' : freeze.kind === 'bad' ? 'bad' : 'neutral'} detail="Can token accounts be frozen?" />
-        <SignalRow icon={<Droplets size={15} />} label="Top pool liquidity" value={formatUsd(item.snapshot.topPoolLiquidityUsd, { compact: true })} tone="neutral" detail="Liquidity in the largest tracked pool" />
-        <SignalRow icon={<Clock3 size={15} />} label="Pool age" value={formatAge(item.snapshot.topPoolAgeHours)} tone="neutral" detail="Time since the top pool was created" />
-        <SignalRow icon={<Users size={15} />} label="Top 10 holders" value={item.snapshot.top10HolderSharePct === null ? 'Not available' : `${item.snapshot.top10HolderSharePct.toFixed(1)}%`} tone={item.snapshot.top10HolderSharePct !== null && item.snapshot.top10HolderSharePct > 50 ? 'bad' : 'neutral'} detail="Share of supply held by the ten largest wallets" />
-        <SignalRow icon={<Activity size={15} />} label="Buy / sell trade count" value={item.snapshot.buyVsSellRatio24h === null ? 'Not available' : `${item.snapshot.buyVsSellRatio24h.toFixed(2)}×`} tone="neutral" detail="Trade count ratio, not USD volume" />
-      </div>
-      <div className="detail-disclaimer"><CircleAlert size={15} /> Missing data is shown as unavailable, not as a clean bill of health. A healthy reading is not a safety guarantee.</div>
-      <div className="detail-lower">
-        <div><span>ADDED</span><strong>{new Date(item.addedAt).toLocaleDateString()}</strong></div>
-        <div><span>DATA MODE</span><strong>{item.snapshot.demo ? 'Sample data' : 'Live API'}</strong></div>
-      </div>
-      <button type="button" className="remove-watch-button" onClick={() => onRemove(item)}><Trash2 size={14} /> Remove from watchlist</button>
-    </div>
-  );
-}
-
-function EmptyState({ onAdd }: { onAdd: () => void }) {
-  return (
-    <div className="empty-state">
-      <div className="empty-mark"><Radio size={24} /></div>
-      <h3>Your watchlist is waiting.</h3>
-      <p>Add a Solana token to create its first observation. Sonar compares future checks against that baseline.</p>
-      <button type="button" className="button button-primary" onClick={onAdd}><Plus size={16} /> Add your first token</button>
+      {toast && <div className="sonar-toast"><Check size={15} /> {toast}</div>}
     </div>
   );
 }
