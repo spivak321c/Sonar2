@@ -49,9 +49,11 @@ const DEFAULT_SAMPLES = SAMPLE_TOKENS.slice(0, 3);
 
 function formatPrice(value: number | null): string {
   if (value === null || !Number.isFinite(value)) return '—';
-  if (value >= 1) return formatUsd(value, { maximumFractionDigits: 2 });
-  if (value >= 0.01) return formatUsd(value, { minimumFractionDigits: 3, maximumFractionDigits: 4 });
-  return `$${value.toLocaleString('en-US', { minimumFractionDigits: 6, maximumFractionDigits: 8 })}`;
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: 'USD',
+    maximumFractionDigits: value >= 1 ? 2 : value >= 0.01 ? 4 : 8,
+  }).format(value);
 }
 
 function timeAgo(value: string | undefined): string {
