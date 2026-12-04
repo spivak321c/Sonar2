@@ -77,8 +77,12 @@ a { color: inherit; }
 .intro h1 { margin: 17px 0 13px; color: var(--ink); font-family: var(--display); font-size: clamp(43px, 5.2vw, 66px); font-weight: 430; letter-spacing: -.052em; line-height: .98; }
 .intro-copy > p { max-width: 540px; margin: 0; color: var(--muted); font-size: 14px; line-height: 1.7; }
 .intro-action { display: flex; flex-direction: column; align-items: flex-end; gap: 16px; padding-bottom: 4px; }
+.monitoring-tools { display: flex; align-items: center; gap: 13px; }
 .monitoring-note { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 10px; white-space: nowrap; }
 .signal-led { width: 7px; height: 7px; border-radius: 50%; background: var(--green-deep); }
+.signal-led-paused { background: #9ba59b; }
+.monitor-toggle { padding: 4px 0; border: 0; border-bottom: 1px solid var(--line-strong); color: var(--muted); background: transparent; font-size: 9px; font-weight: 600; white-space: nowrap; }
+.monitor-toggle:hover { border-bottom-color: var(--green-deep); color: var(--green-deep); }
 .button { min-height: 42px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 16px; border: 1px solid transparent; border-radius: 4px; font-size: 11px; font-weight: 650; white-space: nowrap; transition: background .16s ease, color .16s ease, border-color .16s ease, transform .16s ease; }
 .button:active { transform: translateY(1px); }
 .button-primary { border-color: var(--green); color: #15220f; background: var(--green); }
