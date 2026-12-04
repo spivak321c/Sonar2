@@ -1,25 +1,40 @@
-# PR: Sonar Watch — post-purchase token monitoring
+# PR: Sonar Watch — editorial post-purchase monitoring
 
 ## Summary
 
-This revamp makes Sonar Watch the primary application experience. It moves the product from a one-time pre-swap checker and wallet summary toward a consumer-friendly, post-purchase monitoring workflow.
+This PR makes Sonar Watch the primary application experience: a consumer-focused watchlist for the Solana tokens a person already owns. It compares successive CoinGecko observations and explains meaningful changes without turning the screen into a trading terminal.
 
 ## User story
 
-As a Solana token holder, I want to save an asset after I buy it and understand meaningful changes to its price, liquidity, holder concentration and token controls, so that I can decide when to investigate further.
+As a Solana token holder, I want to save a token after I buy it and understand when its price, liquidity, holder concentration or token controls change, so that I know when to investigate further.
 
-## Included
+## Product behaviour
 
-- Replace the old multi-page primary shell with a focused Watch overview.
-- Add a responsive watchlist, token detail panel and signal-history view.
-- Add a persistent browser-side watchlist and observation snapshots.
-- Compare new CoinGecko observations with the previous snapshot.
-- Generate explainable alerts for threshold-crossing changes.
-- Distinguish missing data from passing checks.
-- Add manual refresh and five-minute visible-tab polling.
-- Keep demo fixtures explicitly labelled and prevent demo data from generating monitoring alerts.
-- Apply a Moon-inspired visual system using publicly documented CoinGecko brand guidance.
-- Update application metadata and documentation.
+- Save Solana token mint addresses and their first observed state.
+- Compare future snapshots for price, top-pool liquidity, top-ten holder share, mint/freeze authority and recent buy/sell trade-count signals.
+- Generate clear, threshold-based alerts with a plain-English explanation.
+- Distinguish missing data from positive checks.
+- Keep an asset inspector beside the watchlist so evidence is visible without opening a separate page.
+- Keep a chronological signal log for changes that cross a threshold.
+- Allow manual refresh and pause/resume of five-minute polling while the browser tab is open and visible.
+- Keep demo fixtures explicitly labelled and prevent demo snapshots from generating fabricated change alerts.
+- Keep wallet connection optional and read-only.
+
+## Visual redesign
+
+The previous sidebar / dark hero / metric-card dashboard was removed rather than polished. The new UI is an editorial watch bulletin:
+
+- Horizontal navigation, not a permanent sidebar.
+- A large, product-specific display headline and a compact monitoring ledger.
+- A readable asset list with thin dividers instead of a card grid.
+- A focused selected-token inspector showing actual latest evidence.
+- A separate chronological signal log.
+- Newsreader display type, Inter UI type, IBM Plex Mono for figures.
+- CoinGecko Gecko Green and restrained semantic status colours; flat surfaces and minimal elevation.
+
+The colour usage follows CoinGecko's public brand guidance. The implementation is Sonar's own layout and component system; it does not claim to ship CoinGecko's internal Moon component library or use unrelated packages that share the Moon name.
+
+Design methodology reference: [Unslop by Damir Sokolovsky](https://github.com/heydamir/unslop) ([@heydamir](https://x.com/heydamir), CC BY 4.0).
 
 ## Monitoring logic
 
@@ -29,12 +44,12 @@ As a Solana token holder, I want to save an asset after I buy it and understand 
 - Mint/freeze authority changing from revoked to active: critical.
 - Sell-side trade-count tilt: warning when the buy/sell count ratio falls below 0.6 after previously being at least 0.8.
 
-These are heuristics, not forecasts. The product does not claim to determine whether a token is definitively safe.
+These are transparent heuristics, not forecasts or proof that a token is safe. Buy/sell analysis uses trade counts, not USD volume.
 
 ## Data handling
 
 - Live observations use the existing server-side CoinGecko proxy.
-- Fixtures are visibly labelled as demo data.
+- Fixtures are visibly labelled as sample data.
 - Demo-mode snapshots do not emit fabricated change alerts.
 - An unknown custom address in demo mode produces an error rather than invented token metrics.
 - The API key remains server-side and must be configured as an encrypted Vercel environment variable.
@@ -47,21 +62,19 @@ These are heuristics, not forecasts. The product does not claim to determine whe
 - No transaction signing or automated selling is performed.
 - Wallet connection is optional; adding addresses manually remains the supported watchlist flow in this MVP.
 
-## Validation checklist
+## Validation
 
-- [ ] `npm run build`
-- [ ] Add an included sample token in demo mode.
-- [ ] Confirm the demo notice is visible.
-- [ ] Confirm unknown custom addresses are not populated with invented data.
-- [ ] Refresh a watched token and confirm local state persists.
-- [ ] Confirm missing data is displayed as unavailable.
-- [ ] Confirm manual refresh and pause/resume controls work.
-- [ ] Test desktop, tablet and mobile layouts.
-- [ ] Verify live API mode using a rotated server-side CoinGecko key.
-- [ ] Verify preview deployment and review the protected-preview access policy.
+- [x] `npm run lint`
+- [x] `npm run test`
+- [x] `npm run build`
+- [x] Browser load check at 1440px desktop and 390px mobile: no horizontal overflow.
+- [x] Browser interaction check: watchlist, pause/resume, signal log and add-token dialog.
+- [x] No browser runtime errors during interaction check.
+- [ ] Owner review of protected Vercel preview and live CoinGecko readings.
 
 ## Design references
 
 - CoinGecko Brand Guidelines: https://brand.coingecko.com/
-- Core brand colors: https://brand.coingecko.com/visual-identity/color/core-brand-colors
+- Core brand colours: https://brand.coingecko.com/visual-identity/color/core-brand-colors
 - Typography: https://brand.coingecko.com/visual-identity/typography/primary-typeface
+- Unslop: https://github.com/heydamir/unslop
