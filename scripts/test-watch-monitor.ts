@@ -38,7 +38,7 @@ const changed = snapshot({
   buyVsSellRatio24h: 0.4,
 });
 const refreshed = refreshWatchItem(baseline, changed);
-assert.equal(refreshed.events.length, 5);
+assert.equal(refreshed.events.length, 6);
 assert.equal(getWatchHealth(refreshed), 'critical');
 assert.ok(refreshed.events.some((event) => event.title === 'Price dropped sharply'));
 assert.ok(refreshed.events.some((event) => event.title === 'Pool liquidity fell sharply'));
