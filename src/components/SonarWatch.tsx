@@ -179,7 +179,9 @@ export function SonarWatch() {
   const events = useMemo(() => getAllWatchEvents(items), [items]);
   const attentionCount = items.filter((item) => getWatchHealth(item) !== 'healthy').length;
   const criticalCount = items.filter((item) => getWatchHealth(item) === 'critical').length;
-  const demoMode = items.some((item) => item.snapshot.demo);
+  const demoCount = items.filter((item) => item.snapshot.demo).length;
+  const demoMode = items.length > 0 && demoCount === items.length;
+  const mixedDemoMode = demoCount > 0 && demoCount < items.length;
   const visibleItems = useMemo(() => {
     return items.filter((item) => {
       const matchesFilter = filter === 'all' || getWatchHealth(item) !== 'healthy';
@@ -365,17 +367,17 @@ export function SonarWatch() {
           <div className="topbar-actions">
             <div className={`data-mode-pill ${demoMode ? 'data-mode-demo' : 'data-mode-live'}`}>
               <span className="status-dot" />
-              {demoMode ? 'Demo environment' : 'Live market data'}
+              {demoMode ? 'Demo environment' : mixedDemoMode ? 'Mixed data' : 'Live market data'}
             </div>
             <WalletMultiButton />
           </div>
         </header>
 
         <main className="page-content">
-          {demoMode && (
+          {(demoMode || mixedDemoMode) && (
             <div className="demo-notice">
               <CircleAlert size={16} />
-              <span><strong>Demo data is active.</strong> Sample readings are clearly labelled and are not live market measurements. Add a rotated CoinGecko API key to Vercel's server-side environment to inspect custom tokens.</span>
+              <span><strong>{mixedDemoMode ? 'Some sample data is active.' : 'Demo data is active.'}</strong> Sample readings are not live market measurements. Add a rotated CoinGecko API key to Vercel's server-side environment to inspect custom tokens with live data.</span>
             </div>
           )}
 
