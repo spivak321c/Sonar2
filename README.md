@@ -103,7 +103,7 @@ Use the included Jupiter, Ondo USDY and Bonk sample addresses to explore the UI 
 
 Before recording or submitting a live-data demonstration:
 1. Configure a rotated CoinGecko key on the server.
-2. Confirm the data-mode indicator says **Live market data**.
+2. Confirm the demo notice is absent and the selected asset reports a live API snapshot.
 3. Use real token addresses and show the latest check times.
 4. Do not narrate demo values as live market data.
 
