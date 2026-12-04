@@ -1,141 +1,112 @@
-# Sonar — a plain-English financial advisor for your Solana wallet
+# Sonar Watch — stay ahead of what changes
 
-Sonar answers two questions a newcomer to Solana actually asks, in one sentence each, with no
-jargon and no ten-tab dashboard:
+Sonar Watch is a read-only monitoring companion for Solana tokens. Add a token after you buy it, capture its current market and security signals, and compare future observations with that baseline.
 
-1. **"Is this token safe to buy?"** — paste a Solana token address and get one verdict: looks
-   okay, be careful, or high risk, with the plain reasons why.
-2. **"What happened to my money this week?"** — connect a wallet, or paste any public
-   address, and get a short weekly note on what it's worth, what moved it, and your realized
-   and unrealized gains.
+Instead of showing a wall of on-chain metrics, Sonar explains what changed, why it matters, and when a token deserves another look.
 
-Built for the CoinGecko × Solana **Long Tail** hackathon, Consumer track. The whole product
-is a thin, honest layer on top of the CoinGecko API's onchain data — the hard data work lives
-in `src/lib/verdict.ts` and `src/lib/digest.ts`, the user only ever sees one answer.
+## Product experience
 
-## Why this, and why now
+- **Personal watchlist.** Save Solana token mint addresses and their first observed state.
+- **Change detection.** Compare subsequent price, top-pool liquidity, top-ten holder concentration, mint/freeze authority and recent trade-count signals.
+- **Plain-English alerts.** Explain sharp price declines, liquidity withdrawals, concentration changes, newly active token authorities and a shift toward sells.
+- **Asset detail.** Show each underlying signal and distinguish unavailable data from a positive result.
+- **Monitoring history.** Keep a local timeline of detected changes.
+- **Read-only wallet connection.** Phantom and Solflare can connect, but Sonar never requests a transaction or custody of funds.
 
-Everything in this track's prompt list (a pre-swap check, a weekly digest) is useful on its
-own but incomplete alone: a safety check without a portfolio view only helps you once, before
-a single trade. Sonar merges both into one advisor that sits next to your wallet for as long
-as you hold anything on Solana. It is also a direct answer to the Solana Foundation's own
-[Request for Startups](https://solana.com/request-for-startups) call for **"an AI financial
-advisor in your wallet"** (Rishin Sharma, Head of AI, Solana Foundation) — not a hackathon
-prompt we adapted, but a named ask from Solana itself.
+The watchlist and observation history are stored in the current browser's local storage. Automatic checks run every five minutes while the app is open and visible. This is an MVP browser monitor, not an always-on server process: closing the browser stops checks until the app is opened again. Background monitoring, cross-device sync and push delivery require a persistent backend and scheduler.
 
-## How CoinGecko API is used
+## CoinGecko data
 
-Every number in the product comes from CoinGecko's onchain endpoints (network: `solana`):
+All market and security observations are fetched server-side through `/api/coingecko`. The browser never receives the CoinGecko API key.
 
-| Feature | Endpoint | Used for |
-|---|---|---|
-| Pre-swap check | `/onchain/networks/solana/tokens/{address}/info` | Name, symbol, price, mint/freeze authority |
-| Pre-swap check | `/onchain/networks/solana/tokens/{address}/pools` | Top pool liquidity (USD) and pool age |
-| Pre-swap check | `/onchain/networks/solana/tokens/{address}/top_holders` | Top-10 holder concentration (Analyst-plan exclusive) |
-| Pre-swap check | `/onchain/networks/solana/pools/{pool_address}/trades` | Recent buy/sell pressure |
-| Weekly digest | `/onchain/networks/solana/wallets/{address}/pnl` | Portfolio value, realized/unrealized PnL |
-| Weekly digest | `/onchain/networks/solana/wallets/{address}/trades` | Trade count and activity for the week |
-| Weekly digest | `/simple/price` | Fallback live pricing |
+| Endpoint family | Used for |
+|---|---|
+| `/onchain/networks/solana/tokens/{address}/info` | Token metadata and mint/freeze authority state |
+| `/onchain/networks/solana/tokens/{address}/pools` | Top-pool liquidity and creation time |
+| `/onchain/networks/solana/tokens/{address}/top_holders` | Top-ten holder concentration |
+| `/onchain/networks/solana/pools/{pool_address}/trades` | Recent buy/sell trade counts |
 
-All calls are server-side, through the serverless proxy in [`api/coingecko.ts`](./api/coingecko.ts) —
-the browser never holds the API key (see **Security** below). CoinGecko data is attributed
-inline wherever it's shown (see `src/components/Attribution.tsx`), per the
-[attribution guide](https://brand.coingecko.com/resources/attribution-guide).
+Alerts compare the latest observation with the previous successful observation. Initial risk signals are shown separately from newly detected changes. The trade ratio is based on trade counts, not trade USD volume.
 
-## How Solana is used
+### Alert thresholds
 
-- **Wallet connect.** The weekly digest offers Phantom/Solflare connect via
-  `@solana/wallet-adapter-react` (see `src/providers/SolanaWalletProvider.tsx`). Connecting is
-  optional — you can check any public token or wallet address without connecting anything,
-  which matters for the "no help needed" bar this track sets.
-- **Ownership proof.** Once connected, "Prove it's mine" asks the wallet to sign a short,
-  human-readable message (`src/components/WalletConnect.tsx`) — no transaction is sent, no
-  funds move, zero cost — and shows a verified badge once signed.
-- **Onchain data.** Every verdict and digest reads real Solana onchain state (pools, mint/
-  freeze authority, holders, wallet PnL) through CoinGecko's `solana` network id, not a
-  simulation.
+| Signal | Warning | Critical |
+|---|---:|---:|
+| Price change since previous check | -8% | -15% |
+| Top-pool liquidity change | -12% | -25% |
+| Top-ten holder share increase | +4 percentage points | +8 percentage points |
+| Active mint or freeze authority after previously being revoked | — | Critical |
+| Buy/sell trade-count ratio falls below 0.6 after previously being at least 0.8 | Warning | — |
 
-## Demo mode — it runs with zero setup
+Thresholds are transparent heuristics, not predictions or guarantees. Missing fields are treated as unknown. A healthy status does not mean a token is safe.
 
-Clone it, `npm install`, `npm run dev`, and the whole product works immediately with
-realistic sample data — no API key, no deployment, no `vercel dev` required. The app tries the
-`/api/coingecko` proxy first; if that route isn't available (plain `vite` dev server) or no
-`COINGECKO_API_KEY` is configured yet, it falls back to the fixtures in
-`src/lib/demoData.ts` automatically and shows a small "Demo data" badge so it's never
-mistaken for a live result. The two sample addresses in the UI ("Sample: an established
-token" / "Sample: a risky brand-new token", and "Sample wallet") always resolve to the same
-demo result, which is what the [demo video](#demo-video) walks through.
+## Data modes
+
+- **Live API mode:** the server proxy returns CoinGecko data with `demo: false`.
+- **Demo mode:** known sample addresses use the repository fixtures and are visibly labelled as sample data. Demo observations do not generate change alerts. Unknown custom addresses cannot be inspected in offline demo mode.
+
+Do not present sample values or screenshots as live market measurements.
+
+## Solana integration
+
+- The application uses the Solana Wallet Adapter with Phantom and Solflare.
+- Wallet connection is optional for address-based monitoring.
+- Monitoring reads public on-chain market data through CoinGecko.
+- Sonar never requests transaction signing, transfers or custody.
 
 ## Setup
 
+Requirements: Node.js 20+ and npm.
+
 ```bash
-git clone <this-repo-url>
-cd sonar
 npm install
-npm run dev        # open http://localhost:5173 — works immediately in demo mode
+cp .env.example .env
+npm run dev
 ```
 
-### Going live with real CoinGecko data
+Open the local URL printed by the development server.
 
-1. Get a free Analyst-plan key from the hackathon's
-   [access form](https://tally.so/r/4arjxO) (free until 31 Dec).
-2. `cp .env.example .env` and fill in `COINGECKO_API_KEY`.
-3. Install the [Vercel CLI](https://vercel.com/docs/cli) and run `vercel dev` instead of
-   `npm run dev` — this is what actually serves the `/api/coingecko` serverless function
-   locally. Without it, Vite alone has no server runtime for `/api`, so the app will keep
-   using demo data even with a key in `.env`.
-4. Deploy: `vercel` (or connect the repo in the Vercel dashboard). Set `COINGECKO_API_KEY` as
-   an environment variable in the Vercel project settings — never commit the real key.
+### Enable live CoinGecko data
 
-### Live Solana RPC (optional)
+Set a CoinGecko API key in the server environment:
 
-The wallet adapter defaults to the public `api.mainnet-beta.solana.com` endpoint. For
-production use, set `VITE_SOLANA_RPC` in `.env` to a dedicated RPC (Helius, Triton, etc.) to
-avoid public rate limits.
-
-## Project layout
-
-```
-sonar/
-  api/coingecko.ts          Serverless proxy — holds the CoinGecko key server-side
-  src/
-    lib/
-      coingecko.ts           Typed client for every CoinGecko call, with demo fallback
-      verdict.ts             Pre-swap check: raw data -> one verdict + plain-English reasons
-      digest.ts              Weekly digest: raw data -> one short note
-      demoData.ts             Fixtures used when no live API key/proxy is available
-      format.ts, types.ts
-    components/               UI: Landing, Header, PreSwapCheck, WeeklyDigest, VerdictCard,
-                               WalletConnect, Attribution
-    providers/SolanaWalletProvider.tsx
-  DEMO_SCRIPT.md             Word-for-word 3-minute demo video script + shot list
+```env
+COINGECKO_API_KEY=your_rotated_key
 ```
 
-## What was built for this hackathon
+For local development, `npm run dev` starts the Express server and Vite middleware together, so `/api/coingecko` is available.
 
-This is a new project, built entirely from 1 December 2026 for this track — there is no prior
-version.
+For Vercel, add `COINGECKO_API_KEY` as an **encrypted server-side environment variable** for Preview and Production, then redeploy. Do not use a `VITE_` prefix and never commit the key. If a key has been pasted into chat, an issue, a pull request or a public log, revoke it and create a new one before use.
 
-## Security
+Optional settings:
 
-- No API key is ever sent to the browser — `COINGECKO_API_KEY` is read only inside the
-  serverless function in `api/coingecko.ts`.
-- `.env` is gitignored; `.env.example` ships with empty values.
-- The proxy only forwards to a fixed allow-list of CoinGecko endpoint prefixes
-  (`onchain/`, `simple/`, `coins/`) so it can't be used as an open relay.
-- Wallet signing is message-signing only — this product never requests a transaction
-  signature or custody of funds.
+```env
+COINGECKO_API_BASE=https://pro-api.coingecko.com/api/v3
+VITE_SOLANA_RPC=
+```
 
-## Screenshots
+## Security and privacy
 
-_Add screenshots/GIFs here before submitting — the landing page, a green verdict, a red
-verdict, and the weekly digest note are the four shots judges will look for._
+- The API key is only read by the server proxy.
+- The proxy only forwards to the `onchain/`, `simple/` and `coins/` endpoint families.
+- Watchlist addresses and snapshots stay in browser local storage in this MVP.
+- Wallet connection does not grant permission to move funds.
+- Sonar is an informational monitoring tool, not financial advice or a guarantee against loss.
 
-- `docs/screenshot-landing.png`
-- `docs/screenshot-verdict-green.png`
-- `docs/screenshot-verdict-red.png`
-- `docs/screenshot-digest.png`
+## Design
 
-## License
+The UI uses a Sonar-specific implementation inspired by CoinGecko's published Moon brand guidance: Gecko Green, Moon Night, Moon Light, Inter typography, semantic alert colours, clear dividers and restrained elevation. See [docs/SONAR_WATCH_DESIGN.md](./docs/SONAR_WATCH_DESIGN.md).
+
+## Demo
+
+Use the included Jupiter, Ondo USDY and Bonk sample addresses to explore the UI without API credentials. The interface displays a Demo environment notice whenever fixture data is used.
+
+Before recording or submitting a live-data demonstration:
+1. Configure a rotated CoinGecko key on the server.
+2. Confirm the data-mode indicator says **Live market data**.
+3. Use real token addresses and show the latest check times.
+4. Do not narrate demo values as live market data.
+
+## Licence
 
 MIT — see [LICENSE](./LICENSE).
